@@ -19,7 +19,9 @@ services:
       - ../data:/app/backend/data
       # Persist downloaded STT/TTS/embedding models across container rebuilds.
       - model-cache:/app/backend/.cache
-    restart: unless-stopped
+    # A missing/invalid GEMINI_API_KEY fails settings.validate() in the lifespan;
+    # cap restarts so a misconfiguration surfaces instead of crash-looping forever.
+    restart: "on-failure:3"
     healthcheck:
       test:
         - CMD
