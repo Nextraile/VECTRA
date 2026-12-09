@@ -1,3 +1,10 @@
+"""
+HTTP API routes for speech transcription and library answer generation.
+
+This module validates uploads and request bodies, runs blocking ML work in
+thread pools, formats retrieved context, and converts TTS audio to Base64.
+"""
+
 import base64
 import logging
 import os
@@ -10,6 +17,7 @@ from starlette.concurrency import run_in_threadpool
 
 from common.config import settings
 from service.llm import AssistantResponse
+from service.messages import UNSURE_NO_DOCUMENTS
 from service.schemas import (
     AnswerRequest,
     AnswerResponse,
@@ -19,13 +27,11 @@ from service.schemas import (
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
-UNSURE_ANSWER = (
-    "Maaf, saya tidak menemukan informasi yang cukup tentang hal itu "
-    "di perpustakaan."
-)
-
 
 def format_context(results: list[dict]) -> str:
+    """
+    Format retrieved documents and optional answers into prompt context.
+    """
     parts = []
 
     for result in results:
@@ -46,6 +52,9 @@ async def speech_to_text(
     request: Request,
     audio: Annotated[UploadFile, File()],
 ):
+    """
+    Accept an audio upload, transcribe it, and return text plus detected language.
+    """
     stt_service = request.app.state.stt_service
 
     suffix = os.path.splitext(audio.filename or "")[1] or ".wav"
@@ -84,11 +93,22 @@ async def speech_to_text(
         temp_path = temp_audio.name
 
     try:
+        await run_in_threadpool(
+            stt_service.validate_audio,
+            temp_path
+        )
+
         text, language = await run_in_threadpool(
             stt_service.transcribe,
             temp_path,
         )
         return STTResponse(language=language, text=text)
+
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=str(exc),
+        ) from exc
 
     except Exception as exc:
         logger.exception("STT transcription failed")
@@ -107,6 +127,9 @@ async def generate_answer(
     payload: AnswerRequest,
     request: Request,
 ):
+    """
+    Retrieve library context, generate a structured answer, and synthesize speech.
+    """
     retriever = request.app.state.retriever_service
     llm = request.app.state.llm_service
     tts = request.app.state.tts_service
@@ -127,8 +150,8 @@ async def generate_answer(
     if not results:
         assistant_response = AssistantResponse(
             confidence="unsure",
-            text_answer=UNSURE_ANSWER,
-            text_tts=UNSURE_ANSWER,
+            text_answer=UNSURE_NO_DOCUMENTS,
+            text_tts=UNSURE_NO_DOCUMENTS,
         )
     else:
         context = format_context(results)
