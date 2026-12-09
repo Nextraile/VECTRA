@@ -1,9 +1,16 @@
+"""
+Tests for CSV parsing and QA knowledge-base ingestion behavior.
+"""
+
 from unittest.mock import MagicMock
 
 from ingestion.load_qa import load_qa, read_qa_rows
 
 
 def test_read_qa_rows_skips_incomplete_rows(tmp_path):
+    """
+    Ignore rows without both a question and answer.
+    """
     csv_path = tmp_path / "qa.csv"
     csv_path.write_text(
         "question,answer\n"
@@ -19,6 +26,9 @@ def test_read_qa_rows_skips_incomplete_rows(tmp_path):
 
 
 def test_load_qa_builds_documents_and_metadata(tmp_path):
+    """
+    Build document, metadata, and ID lists for retriever upserts.
+    """
     csv_path = tmp_path / "qa.csv"
     csv_path.write_text(
         "question,answer\n"
@@ -46,6 +56,9 @@ def test_load_qa_builds_documents_and_metadata(tmp_path):
 
 
 def test_load_qa_returns_zero_for_empty_csv(tmp_path):
+    """
+    Avoid calling the retriever when the CSV contains no usable rows.
+    """
     csv_path = tmp_path / "qa.csv"
     csv_path.write_text("question,answer\n", encoding="utf-8")
 

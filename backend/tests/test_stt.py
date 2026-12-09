@@ -1,10 +1,31 @@
+"""
+Tests for Faster-Whisper transcription and unloaded-model validation.
+"""
+import io
+import wave
 from types import SimpleNamespace
 from unittest.mock import MagicMock
+
+import pytest
 
 from service.stt import STTService
 
 
+def _make_wav_bytes() -> bytes:
+    buffer = io.BytesIO()
+
+    with wave.open(buffer, "wb") as wav_file:
+        wav_file.setnchannels(1)
+        wav_file.setsampwidth(2)
+        wav_file.setframerate(16000)
+        wav_file.writeframes(b"\x00\x00" * 1600)
+
+    return buffer.getvalue()
+
 def test_transcribe_returns_text_and_language():
+    """
+    Join segment text and return the detected language.
+    """
     service = STTService()
 
     segment_1 = MagicMock()
@@ -31,6 +52,9 @@ def test_transcribe_returns_text_and_language():
 
 
 def test_transcribe_fails_when_model_is_not_loaded():
+    """
+    Raise a clear runtime error before model loading.
+    """
     service = STTService()
 
     try:
@@ -38,3 +62,20 @@ def test_transcribe_fails_when_model_is_not_loaded():
         assert False, "Expected RuntimeError"
     except RuntimeError as error:
         assert str(error) == "STT model has not been loaded"
+
+def test_validate_audio_accepts_valid_wav(tmp_path):
+    audio_path = tmp_path / "valid.wav"
+    audio_path.write_bytes(_make_wav_bytes())
+
+    service = STTService()
+    service.validate_audio(str(audio_path))
+
+
+def test_validate_audio_rejects_invalid_audio(tmp_path):
+    audio_path = tmp_path / "invalid.wav"
+    audio_path.write_bytes(b"this is not a valid audio file")
+
+    service = STTService()
+
+    with pytest.raises(ValueError, match="Invalid or unsupported audio file"):
+        service.validate_audio(str(audio_path))

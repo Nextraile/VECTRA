@@ -1,3 +1,7 @@
+"""
+Tests for Supertonic model loading and WAV synthesis durations.
+"""
+
 from unittest.mock import MagicMock, patch
 
 import numpy as np
@@ -7,6 +11,9 @@ from service.tts import TTSService
 
 
 def test_synthesize_fails_when_model_is_not_loaded():
+    """
+    Reject synthesis before the TTS engine is loaded.
+    """
     service = TTSService()
 
     with pytest.raises(RuntimeError, match="TTS model has not been loaded"):
@@ -15,6 +22,9 @@ def test_synthesize_fails_when_model_is_not_loaded():
 
 @patch("service.tts.TTS")
 def test_load_model(mock_tts):
+    """
+    Initialize the engine and configured voice style.
+    """
     mock_engine = MagicMock()
     mock_tts.return_value = mock_engine
 
@@ -28,6 +38,9 @@ def test_load_model(mock_tts):
 
 @patch("service.tts.TTS")
 def test_synthesize_returns_wav_bytes_and_duration(mock_tts):
+    """
+    Return saved WAV bytes and a scalar synthesis duration.
+    """
     mock_engine = MagicMock()
     mock_tts.return_value = mock_engine
     mock_engine.get_voice_style.return_value = MagicMock()
@@ -55,6 +68,9 @@ def test_synthesize_returns_wav_bytes_and_duration(mock_tts):
 
 @patch("service.tts.TTS")
 def test_synthesize_sums_multi_chunk_durations(mock_tts):
+    """
+    Sum per-chunk duration values from Supertonic.
+    """
     mock_engine = MagicMock()
     mock_tts.return_value = mock_engine
     mock_engine.get_voice_style.return_value = MagicMock()

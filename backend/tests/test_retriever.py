@@ -1,3 +1,7 @@
+"""
+Tests for Chroma collection creation, search, reset, batching, and validation.
+"""
+
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -12,6 +16,9 @@ def test_search_returns_documents(
     mock_embedding,
     mock_client,
 ):
+    """
+    Map Chroma query results into document dictionaries.
+    """
     collection = MagicMock()
     collection.count.return_value = 2
     collection.query.return_value = {
@@ -36,6 +43,9 @@ def test_search_returns_empty_when_collection_is_empty(
     mock_embedding,
     mock_client,
 ):
+    """
+    Avoid querying an empty collection.
+    """
     collection = MagicMock()
     collection.count.return_value = 0
 
@@ -54,6 +64,9 @@ def test_search_returns_empty_for_blank_query(
     mock_embedding,
     mock_client,
 ):
+    """
+    Reject whitespace-only search queries without a backend call.
+    """
     collection = MagicMock()
     collection.count.return_value = 5
 
@@ -71,6 +84,9 @@ def test_add_documents_upserts_in_batches(
     mock_embedding,
     mock_client,
 ):
+    """
+    Split document upserts across bounded batches.
+    """
     collection = MagicMock()
     mock_client.return_value.get_or_create_collection.return_value = collection
 
@@ -93,6 +109,9 @@ def test_reset_recreates_collection(
     mock_embedding,
     mock_client,
 ):
+    """
+    Delete and immediately recreate the named collection.
+    """
     mock_client.return_value.get_or_create_collection.return_value = MagicMock()
 
     service = RetrieverService()
@@ -108,6 +127,9 @@ def test_add_documents_rejects_mismatched_lengths(
     mock_embedding,
     mock_client,
 ):
+    """
+    Reject documents, metadata, and IDs with mismatched lengths.
+    """
     service = RetrieverService()
 
     with pytest.raises(ValueError, match="equal lengths"):
@@ -125,6 +147,9 @@ def test_constructor_accepts_custom_path(
     mock_client,
     tmp_path: Path,
 ):
+    """
+    Forward a caller-provided persistent database path to Chroma.
+    """
     RetrieverService(path=tmp_path)
 
     mock_client.assert_called_once_with(path=str(tmp_path))
