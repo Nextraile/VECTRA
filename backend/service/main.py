@@ -1,3 +1,10 @@
+"""
+FastAPI application entry point and service lifecycle.
+
+The lifespan hook loads local ML models and external clients once, while the
+remaining module creates HTTP middleware, routes, and the health endpoint.
+"""
+
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -18,21 +25,24 @@ llm_service = None
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    settings.validate()
-
+    """
+    Initialize application services at startup and release references at shutdown.
+    """
     global retriever_service, llm_service
 
-    stt_service.load_model()
-    tts_service.load_model()
-    retriever_service = RetrieverService()
-    llm_service = LLMService()
-
-    app.state.stt_service = stt_service
-    app.state.tts_service = tts_service
-    app.state.retriever_service = retriever_service
-    app.state.llm_service = llm_service
-
     try:
+        settings.validate()
+
+        stt_service.load_model()
+        tts_service.load_model()
+        retriever_service = RetrieverService()
+        llm_service = LLMService()
+
+        app.state.stt_service = stt_service
+        app.state.tts_service = tts_service
+        app.state.retriever_service = retriever_service
+        app.state.llm_service = llm_service
+
         yield
     finally:
         # Best-effort cleanup. These libraries don't expose uniform close APIs,
@@ -67,4 +77,7 @@ app.include_router(router)
 
 @app.get("/health")
 def health_check():
+    """
+    Report whether the FastAPI process is ready to serve requests.
+    """
     return {"status": "ok"}
