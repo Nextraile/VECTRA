@@ -1,3 +1,10 @@
+"""
+Chroma-backed retrieval over embedded library documents.
+
+This module initializes the persistent vector collection, batches document
+upserts, resets the collection, and performs cosine-similarity searches.
+"""
+
 from pathlib import Path
 
 import chromadb
@@ -10,7 +17,13 @@ from common.config import settings
 COLLECTION_NAME = "vectra"
 
 class RetrieverService:
+    """
+    Manage the sentence embeddings and persistent Chroma collection.
+    """
     def __init__(self, path: Path | str | None = None):
+        """
+        Initialize embeddings and open or create the configured collection.
+        """
         self.embedding_function = SentenceTransformerEmbeddingFunction(
             model_name=settings.EMBEDDING_MODEL
         )
@@ -22,6 +35,9 @@ class RetrieverService:
         self.collection = self._get_collection()
 
     def _get_collection(self):
+        """
+        Open or create the collection using cosine distance and configured embeddings.
+        """
         return self.client.get_or_create_collection(
             name=COLLECTION_NAME,
             embedding_function=self.embedding_function,
@@ -29,15 +45,21 @@ class RetrieverService:
         )
 
     def reset(self) -> None:
+        """
+        Delete and recreate the named collection.
+        """
         try:
             self.client.delete_collection(COLLECTION_NAME)
-        except Exception:
+        except Exception:  # noqa: BLE001, S110
             # The collection may not exist yet; nothing to delete.
             pass
 
         self.collection = self._get_collection()
 
     def search(self, query: str, n_results: int | None = None) -> list[dict]:
+        """
+        Query the collection and return documents, metadata, and similarity distances.
+        """
         if not query or not query.strip():
             return []
 
@@ -79,6 +101,9 @@ class RetrieverService:
         ids: list[str],
         batch_size: int = 256,
     ) -> None:
+        """
+        Upsert documents and metadata in bounded batches with ID validation.
+        """
         if not documents:
             return
 

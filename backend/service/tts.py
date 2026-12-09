@@ -1,3 +1,10 @@
+"""
+Supertonic text-to-speech synthesis service.
+
+The service loads a configured voice style and writes synthesized audio to a
+temporary WAV file before returning WAV bytes and duration.
+"""
+
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -8,17 +15,29 @@ from common.config import settings
 
 
 class TTSService:
+    """
+    Load Supertonic and synthesize speech with a configured voice and language.
+    """
     def __init__(self):
+        """
+        Create an unloaded service instance.
+        """
         self.tts = None
         self.voice_style = None
 
     def load_model(self):
+        """
+        Download/load the engine and resolve the configured voice style.
+        """
         self.tts = TTS(auto_download=True)
         self.voice_style = self.tts.get_voice_style(
             voice_name=settings.TTS_VOICE
         )
 
     def synthesize(self, text: str) -> tuple[bytes, float]:
+        """
+        Synthesize text and return WAV bytes plus the total duration in seconds.
+        """
         if self.tts is None or self.voice_style is None:
             raise RuntimeError("TTS model has not been loaded")
 

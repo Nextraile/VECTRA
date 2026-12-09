@@ -1,20 +1,33 @@
+"""
+Application configuration loaded from environment variables.
+
+This module establishes backend paths, .env loading, typed environment readers,
+default settings, and startup validation for all VECTRA services.
+"""
+
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from dotenv import load_dotenv
 
+# Define the backend directory based on the location of this config file
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
+# Load environment variables from the .env file located in the backend directory
 load_dotenv(BACKEND_DIR / ".env")
 
+# Default CORS origins for development purposes
 DEFAULT_CORS_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
 ]
 
-
+# Read a boolean environment variable and reject values outside the accepted set.
 def _read_bool(name: str, default: bool) -> bool:
+    """
+    Parse a truthy/falsy environment string or return a typed default.
+    """
     value = os.getenv(name, str(default)).strip().lower()
     if value in ("true", "1", "t", "yes", "on"):
         return True
@@ -22,15 +35,21 @@ def _read_bool(name: str, default: bool) -> bool:
         return False
     raise ValueError(f"{name} must be a boolean value")
 
-
+# Read and validate an integer environment variable.
 def _read_int(name: str, default: int) -> int:
+    """
+    Convert an environment value to an integer and report the setting name on failure.
+    """
     try:
         return int(os.getenv(name, str(default)))
     except ValueError as exc:
         raise ValueError(f"{name} must be an integer") from exc
 
-
+# Read a comma-separated environment variable as a list.
 def _read_list(name: str, default: list[str]) -> list[str]:
+    """
+    Split a comma-separated environment value into trimmed, non-empty entries.
+    """
     raw = os.getenv(name)
     if raw is None:
         return list(default)
@@ -38,14 +57,20 @@ def _read_list(name: str, default: list[str]) -> list[str]:
     values = [item.strip() for item in raw.split(",") if item.strip()]
     return values or list(default)
 
-
+# Resolve a relative path from the backend directory and expand user directories.
 def _read_path(name: str, default: str) -> Path:
+    """
+    Convert a configured path to an absolute Path under BACKEND_DIR when needed.
+    """
     path = Path(os.getenv(name, default)).expanduser()
     return path if path.is_absolute() else BACKEND_DIR / path
 
 
 @dataclass(frozen=True)
 class Settings:
+    """
+    Typed, immutable application settings populated at module import time.
+    """
     APP_NAME: str = os.getenv("APP_NAME", "VECTRA")
     ENVIRONMENT: str = os.getenv("ENVIRONMENT", "development")
     DEBUG: bool = _read_bool("DEBUG", True)
@@ -60,7 +85,9 @@ class Settings:
         "EMBEDDING_MODEL",
         "sentence-transformers/all-MiniLM-L12-v2",
     )
-    CHROMA_PATH: Path = _read_path("CHROMA_PATH", "data/chroma")
+    # Settings are read at import time by design; RUF009 flags the function call
+    # in a dataclass default, which is intentional for this frozen config.
+    CHROMA_PATH: Path = _read_path("CHROMA_PATH", "data/chroma")  # noqa: RUF009
     RETRIEVAL_TOP_K: int = _read_int("RETRIEVAL_TOP_K", 5)
     CORS_ORIGINS: list[str] = field(
         default_factory=lambda: _read_list("CORS_ORIGINS", DEFAULT_CORS_ORIGINS)
@@ -69,6 +96,9 @@ class Settings:
     MAX_CHUNK_SIZE: int = _read_int("MAX_CHUNK_SIZE", 1 * 1024 * 1024)  # 1 MB
 
     def validate(self) -> None:
+        """
+        Check settings that are required for safe application startup.
+        """
         if not self.GEMINI_API_KEY:
             raise ValueError("GEMINI_API_KEY is not configured")
         if self.RETRIEVAL_TOP_K < 1:

@@ -1,3 +1,10 @@
+"""
+Command-line ingestion utility for question-and-answer knowledge data.
+
+This module reads a CSV, filters incomplete rows, converts entries into Chroma
+documents and metadata, and optionally resets the existing collection first.
+"""
+
 import argparse
 import csv
 from pathlib import Path
@@ -9,6 +16,9 @@ DEFAULT_CSV = BACKEND_DIR / "data" / "qa.csv"
 
 
 def read_qa_rows(csv_path: Path) -> list[tuple[str, str]]:
+    """
+    Read valid question/answer pairs from a CSV file.
+    """
     rows: list[tuple[str, str]] = []
 
     with csv_path.open(mode="r", newline="", encoding="utf-8-sig") as file:
@@ -30,6 +40,9 @@ def load_qa(
     reset: bool = False,
     batch_size: int = 256,
 ) -> int:
+    """
+    Load QA rows into the retriever collection and report the number loaded.
+    """
     rows = read_qa_rows(Path(csv_path))
 
     if not rows:
@@ -60,6 +73,9 @@ def load_qa(
 
 
 def main(argv: list[str] | None = None) -> int:
+    """
+    Parse command-line arguments and run knowledge-base ingestion.
+    """
     parser = argparse.ArgumentParser(
         description="Load question/answer pairs into the Chroma collection."
     )
