@@ -137,6 +137,35 @@ To load QA data inside the container:
 docker compose -f docker/docker-compose.yml run --rm backend python -m ingestion.load_qa --csv data/qa.csv --reset
 ```
 
+## TypeScript Types
+
+Frontend developers can use these type definitions:
+
+```typescript
+// STT Response
+interface STTResponse {
+  language: string;  // ISO 639-1 language code (e.g., "id", "en")
+  text: string;      // Transcribed text from audio
+}
+
+// Answer Request
+interface AnswerRequest {
+  question: string;  // User's question (1-2000 characters)
+  // Legacy: "text" field also accepted as alias
+}
+
+// Answer Response
+interface AnswerResponse {
+  confidence: "confident" | "unsure";  // LLM confidence in the answer
+  text_answer: string;                 // Answer text for display
+  duration: number;                    // Audio duration in seconds
+  audio_base64: string;                // Base64-encoded WAV audio (empty if TTS fails)
+}
+
+// Confidence enum
+type Confidence = "confident" | "unsure";
+```
+
 ## Configuration
 
 Copy `.env.example` to `.env` in the backend directory and set `GEMINI_API_KEY`.
