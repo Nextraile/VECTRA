@@ -1,36 +1,66 @@
+"""
+Application configuration loaded from environment variables.
+
+This module establishes backend paths, .env loading, typed environment readers,
+default settings, and startup validation for all VECTRA services.
+"""
+
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from dotenv import load_dotenv
 
+# Define the backend directory based on the location of this config file
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
+# Load environment variables from the .env file located in the backend directory
 load_dotenv(BACKEND_DIR / ".env")
 
+# Default CORS origins for development purposes
 DEFAULT_CORS_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
 ]
+MAX_RETRIEVAL_DISTANCE = 2.0
 
-
+# Read a boolean environment variable and reject values outside the accepted set.
 def _read_bool(name: str, default: bool) -> bool:
+    """
+    Parse a truthy/falsy environment string or return a typed default.
+    """
     value = os.getenv(name, str(default)).strip().lower()
     if value in ("true", "1", "t", "yes", "on"):
         return True
     if value in ("false", "0", "f", "no", "off"):
         return False
-    raise ValueError(f"{name} must be a boolean value")
+    raise ValueError(f"Nilai {name} harus berupa boolean.")
 
-
+# Read and validate an integer environment variable.
 def _read_int(name: str, default: int) -> int:
+    """
+    Convert an environment value to an integer and report the setting name on failure.
+    """
     try:
         return int(os.getenv(name, str(default)))
     except ValueError as exc:
-        raise ValueError(f"{name} must be an integer") from exc
+        raise ValueError(f"Nilai {name} harus berupa bilangan bulat.") from exc
 
+# Read and validate a floating-point environment variable.
+def _read_float(name: str, default: float) -> float:
+    """
+    Convert an environment value to a float and report the setting name on failure.
+    """
+    try:
+        return float(os.getenv(name, str(default)))
+    except ValueError as exc:
+        raise ValueError(f"Nilai {name} harus berupa angka.") from exc
 
+# Read a comma-separated environment variable as a list.
 def _read_list(name: str, default: list[str]) -> list[str]:
+    """
+    Split a comma-separated environment value into trimmed, non-empty entries.
+    """
     raw = os.getenv(name)
     if raw is None:
         return list(default)
@@ -38,17 +68,27 @@ def _read_list(name: str, default: list[str]) -> list[str]:
     values = [item.strip() for item in raw.split(",") if item.strip()]
     return values or list(default)
 
-
+# Resolve a relative path from the backend directory and expand user directories.
 def _read_path(name: str, default: str) -> Path:
+    """
+    Convert a configured path to an absolute Path under BACKEND_DIR when needed.
+    """
     path = Path(os.getenv(name, default)).expanduser()
     return path if path.is_absolute() else BACKEND_DIR / path
 
 
+# Resolve once at import time, like every other setting in this module.
+_DEFAULT_CHROMA_PATH = _read_path("CHROMA_PATH", "data/chroma")
+
+
 @dataclass(frozen=True)
 class Settings:
+    """
+    Typed, immutable application settings populated at module import time.
+    """
     APP_NAME: str = os.getenv("APP_NAME", "VECTRA")
     ENVIRONMENT: str = os.getenv("ENVIRONMENT", "development")
-    DEBUG: bool = _read_bool("DEBUG", True)
+    DEBUG: bool = _read_bool("DEBUG", False)
     GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
     GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite")
     STT_MODEL: str = os.getenv("STT_MODEL", "small")
@@ -58,10 +98,14 @@ class Settings:
     TTS_LANGUAGE: str = os.getenv("TTS_LANGUAGE", "id")
     EMBEDDING_MODEL: str = os.getenv(
         "EMBEDDING_MODEL",
-        "sentence-transformers/all-MiniLM-L12-v2",
+        "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
     )
-    CHROMA_PATH: Path = _read_path("CHROMA_PATH", "data/chroma")
+    CHROMA_PATH: Path = _DEFAULT_CHROMA_PATH
     RETRIEVAL_TOP_K: int = _read_int("RETRIEVAL_TOP_K", 5)
+    RETRIEVAL_MAX_DISTANCE: float = _read_float(
+        "RETRIEVAL_MAX_DISTANCE",
+        0.6,
+    )
     CORS_ORIGINS: list[str] = field(
         default_factory=lambda: _read_list("CORS_ORIGINS", DEFAULT_CORS_ORIGINS)
     )
@@ -69,14 +113,22 @@ class Settings:
     MAX_CHUNK_SIZE: int = _read_int("MAX_CHUNK_SIZE", 1 * 1024 * 1024)  # 1 MB
 
     def validate(self) -> None:
+        """
+        Check settings that are required for safe application startup.
+        """
         if not self.GEMINI_API_KEY:
-            raise ValueError("GEMINI_API_KEY is not configured")
+            raise ValueError("GEMINI_API_KEY belum dikonfigurasi.")
         if self.RETRIEVAL_TOP_K < 1:
-            raise ValueError("RETRIEVAL_TOP_K must be greater than zero")
+            raise ValueError("RETRIEVAL_TOP_K harus lebih besar dari nol.")
+        if not 0.0 <= self.RETRIEVAL_MAX_DISTANCE <= MAX_RETRIEVAL_DISTANCE:
+            raise ValueError(
+                "RETRIEVAL_MAX_DISTANCE harus bernilai antara "
+                f"0 dan {MAX_RETRIEVAL_DISTANCE:g}."
+            )
         if self.MAX_AUDIO_SIZE <= 0:
-            raise ValueError("MAX_AUDIO_SIZE must be greater than 0")
+            raise ValueError("MAX_AUDIO_SIZE harus lebih besar dari nol.")
         if self.MAX_CHUNK_SIZE <= 0:
-            raise ValueError("MAX_CHUNK_SIZE must be greater than 0")
+            raise ValueError("MAX_CHUNK_SIZE harus lebih besar dari nol.")
 
 
 settings = Settings()

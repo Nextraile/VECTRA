@@ -1,3 +1,10 @@
+"""
+Gemini-backed answer generation with structured Pydantic output.
+
+The service sends retrieved library context and a user question to Gemini,
+enforcing a confident/unsure response shape and a fallback for invalid output.
+"""
+
 import logging
 from typing import Literal
 
@@ -6,11 +13,15 @@ from google.genai import types
 from pydantic import BaseModel
 
 from common.config import settings
+from service.messages import UNSURE_LLM_FAILURE
 
 logger = logging.getLogger(__name__)
 
 
 class AssistantResponse(BaseModel):
+    """
+    Structured Gemini answer containing display text, TTS text, and confidence.
+    """
     confidence: Literal["confident", "unsure"]
     text_answer: str
     text_tts: str
@@ -28,21 +39,30 @@ ATURAN:
 5. Isi "text_tts" dengan isi yang sama seperti "text_answer", tetapi tuliskan angka,
    simbol, dan singkatan dalam bentuk kata agar terdengar natural saat diucapkan.
 6. Jangan pernah mengarang informasi mengenai perpustakaan.
-7. Berikan jawaban yang ringkas dan jawab dalam bahasa yang sama dengan pertanyaan
-   pengguna.
+7. Berikan jawaban yang ringkas dan SELALU jawab dalam Bahasa Indonesia, apa pun
+   bahasa pertanyaan pengguna.
 """
 
 
 class LLMService:
+    """
+    Create and use a Google Gemini client for library answers.
+    """
     def __init__(self):
+        """
+        Validate configuration and initialize the Gemini client.
+        """
         if not settings.GEMINI_API_KEY:
-            raise ValueError("GEMINI_API_KEY is not configured")
+            raise ValueError("GEMINI_API_KEY belum dikonfigurasi.")
 
         self.client = genai.Client(
             api_key=settings.GEMINI_API_KEY
         )
 
     def generate_answer(self, question: str, context: str) -> AssistantResponse:
+        """
+        Generate a structured answer from the question and retrieved context.
+        """
         prompt = f"""DATA PERPUSTAKAAN:
 {context}
 
@@ -78,6 +98,6 @@ PERTANYAAN PENGGUNA:
         )
         return AssistantResponse(
             confidence="unsure",
-            text_answer="Maaf, saya belum bisa menjawab pertanyaan itu saat ini.",
-            text_tts="Maaf, saya belum bisa menjawab pertanyaan itu saat ini.",
+            text_answer=UNSURE_LLM_FAILURE,
+            text_tts=UNSURE_LLM_FAILURE,
         )

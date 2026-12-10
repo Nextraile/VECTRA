@@ -7,7 +7,8 @@ services:
       dockerfile: docker/Dockerfile
     image: vectra-backend
     ports:
-      - "8000:8000"
+      # Keep the unauthenticated API on the host loopback by default.
+      - "127.0.0.1:8000:8000"
     env_file:
       - ../.env
     environment:
@@ -19,7 +20,10 @@ services:
       - ../data:/app/backend/data
       # Persist downloaded STT/TTS/embedding models across container rebuilds.
       - model-cache:/app/backend/.cache
-    restart: unless-stopped
+    # Gunicorn replaces workers that stop heartbeating for 600 seconds.
+    # A missing/invalid GEMINI_API_KEY fails settings.validate() in the lifespan;
+    # cap restarts so that misconfiguration surfaces instead of crash-looping.
+    restart: "on-failure:3"
     healthcheck:
       test:
         - CMD

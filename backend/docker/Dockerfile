@@ -35,5 +35,7 @@ RUN mkdir -p /app/backend/data/chroma /app/backend/.cache
 
 EXPOSE 8000
 
-# Bind to 0.0.0.0 inside the container.
-CMD ["uvicorn", "service.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Bind to 0.0.0.0 inside the container. A single worker avoids loading a
+# separate copy of the large STT/TTS/embedding models in multiple processes.
+# Gunicorn replaces a worker that stops heartbeating for ten minutes.
+CMD ["gunicorn", "service.main:app", "--worker-class", "uvicorn_worker.UvicornWorker", "--workers", "1", "--bind", "0.0.0.0:8000", "--timeout", "600", "--worker-tmp-dir", "/dev/shm"]

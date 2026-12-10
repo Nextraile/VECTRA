@@ -22,5 +22,8 @@ data/chroma/
 *.key
 .DS_Store
 Thumbs.db
+
+# Development-only tooling
 tests/
 docs/
+evaluation/

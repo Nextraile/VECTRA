@@ -1,4 +1,13 @@
+"""
+Integration-style FastAPI route tests for the answer and STT pipelines.
+
+The tests patch application services and use TestClient to verify HTTP status,
+payload shape, validation, graceful fallbacks, and shutdown cleanup.
+"""
+
 import base64
+import io
+import wave
 from contextlib import contextmanager
 from unittest.mock import MagicMock, patch
 
@@ -7,6 +16,7 @@ from fastapi.testclient import TestClient
 from common.config import settings
 from service.llm import AssistantResponse
 from service.main import app
+from service.stt import AudioValidationError
 
 
 @contextmanager
@@ -15,6 +25,9 @@ def _patched_pipeline(
     llm: MagicMock | None = None,
     synthesize=None,
 ):
+    """
+    Install mocked application services for one route-test context.
+    """
     retriever = retriever or MagicMock()
     llm = llm or MagicMock()
     synthesize = synthesize or (lambda _text: (b"fake-wav-data", 1.0))
@@ -31,7 +44,22 @@ def _patched_pipeline(
         yield mock_stt, mock_tts
 
 
+def _make_wav_bytes() -> bytes:
+    buffer = io.BytesIO()
+
+    with wave.open(buffer, "wb") as wav_file:
+        wav_file.setnchannels(1)
+        wav_file.setsampwidth(2)
+        wav_file.setframerate(16000)
+        wav_file.writeframes(b"\x00\x00" * 1600)
+
+    return buffer.getvalue()
+
+
 def test_answer_returns_structured_payload():
+    """
+    Return confidence, display text, duration, and Base64 audio.
+    """
     fake_retriever = MagicMock()
     fake_retriever.search.return_value = [
         {
@@ -52,12 +80,11 @@ def test_answer_returns_structured_payload():
         fake_retriever,
         fake_llm,
         lambda _text: (b"fake-wav-data", 1.25),
-    ):
-        with TestClient(app) as client:
-            response = client.post(
-                "/api/answer",
-                json={"question": "Where is the podcast room?"},
-            )
+    ) as (_, fake_tts), TestClient(app) as client:
+        response = client.post(
+            "/api/answer",
+            json={"question": "Where is the podcast room?"},
+        )
 
     assert response.status_code == 200
     data = response.json()
@@ -67,26 +94,39 @@ def test_answer_returns_structured_payload():
     assert base64.b64decode(data["audio_base64"]) == b"fake-wav-data"
 
     fake_llm.generate_answer.assert_called_once()
+    assert fake_llm.generate_answer.call_args.args[0] == (
+        "Where is the podcast room?"
+    )
+
     context = fake_llm.generate_answer.call_args.args[1]
-    assert "A: The podcast room is on Floor 1." in context
+    assert "Jawaban: The podcast room is on Floor 1." in context
+
+    fake_tts.synthesize.assert_called_once_with(
+        "The podcast room is on floor one."
+    )
 
 
 def test_answer_accepts_legacy_text_field():
+    """
+    Accept the legacy text request alias for question.
+    """
     fake_retriever = MagicMock()
     fake_retriever.search.return_value = []
 
-    with _patched_pipeline(fake_retriever):
-        with TestClient(app) as client:
-            response = client.post(
-                "/api/answer",
-                json={"text": "Hello?"},
-            )
+    with _patched_pipeline(fake_retriever), TestClient(app) as client:
+        response = client.post(
+            "/api/answer",
+            json={"text": "Hello?"},
+        )
 
     assert response.status_code == 200
     assert response.json()["confidence"] == "unsure"
 
 
 def test_answer_returns_unsure_when_no_documents_found():
+    """
+    Return an unsure text answer without invoking Gemini on empty retrieval.
+    """
     fake_retriever = MagicMock()
     fake_retriever.search.return_value = []
 
@@ -96,12 +136,11 @@ def test_answer_returns_unsure_when_no_documents_found():
         fake_retriever,
         fake_llm,
         lambda _text: (b"fake-wav-data", 0.5),
-    ) as (_, mock_tts):
-        with TestClient(app) as client:
-            response = client.post(
-                "/api/answer",
-                json={"question": "Who won the football World Cup?"},
-            )
+    ) as (_, mock_tts), TestClient(app) as client:
+        response = client.post(
+            "/api/answer",
+            json={"question": "Who won the football World Cup?"},
+        )
 
     assert response.status_code == 200
     data = response.json()
@@ -113,13 +152,18 @@ def test_answer_returns_unsure_when_no_documents_found():
 
 
 def test_stt_returns_transcribed_text_and_language():
+    """
+    Return language and text from a mocked STT service.
+    """
     with _patched_pipeline() as (mock_stt, _):
         mock_stt.transcribe.return_value = ("Halo, selamat datang.", "id")
 
         with TestClient(app) as client:
             response = client.post(
                 "/api/stt",
-                files={"audio": ("sample.wav", b"fake-audio-data", "audio/wav")},
+                files={
+                    "audio": ("test.wav", _make_wav_bytes(), "audio/wav"),
+                },
             )
 
     assert response.status_code == 200
@@ -127,103 +171,226 @@ def test_stt_returns_transcribed_text_and_language():
         "language": "id",
         "text": "Halo, selamat datang.",
     }
+
     mock_stt.transcribe.assert_called_once()
 
 
-def test_answer_rejects_empty_question():
-    with _patched_pipeline():
-        with TestClient(app) as client:
-            response = client.post(
-                "/api/answer",
-                json={"question": ""},
-            )
+def test_stt_rejects_invalid_audio_data():
+    """
+    Return 400 when uploaded bytes are not a valid audio stream.
+    """
+    with _patched_pipeline() as (mock_stt, _):
+        mock_stt.validate_audio.side_effect = AudioValidationError(
+            "Berkas audio tidak valid atau tidak didukung"
+        )
 
-    assert response.status_code == 422
-
-
-def test_answer_rejects_whitespace_question():
-    with _patched_pipeline():
-        with TestClient(app) as client:
-            response = client.post(
-                "/api/answer",
-                json={"question": "   "},
-            )
-
-    assert response.status_code == 422
-
-
-def test_answer_rejects_overlong_question():
-    with _patched_pipeline():
-        with TestClient(app) as client:
-            response = client.post(
-                "/api/answer",
-                json={"question": "a" * 2001},
-            )
-
-    assert response.status_code == 422
-
-
-def test_stt_rejects_non_audio_file():
-    with _patched_pipeline():
         with TestClient(app) as client:
             response = client.post(
                 "/api/stt",
                 files={
                     "audio": (
-                        "document.txt",
-                        b"This is not audio.",
-                        "text/plain",
-                    )
-                },
-            )
-
-    assert response.status_code == 415
-    assert response.json()["detail"] == (
-        "Unsupported file type. Please upload an audio file."
-    )
-
-
-def test_stt_rejects_empty_audio_file():
-    with _patched_pipeline():
-        with TestClient(app) as client:
-            response = client.post(
-                "/api/stt",
-                files={
-                    "audio": (
-                        "empty.wav",
-                        b"",
+                        "corrupt.wav",
+                        b"this is not a valid audio file",
                         "audio/wav",
                     )
                 },
             )
 
     assert response.status_code == 400
+    assert response.json()["detail"] == "Berkas audio tidak valid atau tidak didukung"
+    mock_stt.validate_audio.assert_called_once()
+    mock_stt.transcribe.assert_not_called()
+
+
+def test_answer_rejects_empty_question():
+    """
+    Reject an empty question with a 422 response.
+    """
+    with _patched_pipeline(), TestClient(app) as client:
+        response = client.post(
+            "/api/answer",
+            json={"question": ""},
+        )
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["msg"] == "Teks tidak boleh kosong."
+
+
+def test_answer_rejects_whitespace_question():
+    """
+    Reject whitespace-only question text.
+    """
+    with _patched_pipeline(), TestClient(app) as client:
+        response = client.post(
+            "/api/answer",
+            json={"question": "   "},
+        )
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["msg"] == (
+        "Pertanyaan tidak boleh kosong."
+    )
+
+
+def test_answer_rejects_overlong_question():
+    """
+    Enforce the 2,000-character question maximum.
+    """
+    with _patched_pipeline(), TestClient(app) as client:
+        response = client.post(
+            "/api/answer",
+            json={"question": "a" * 2001},
+        )
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["msg"] == (
+        "Teks terlalu panjang. Maksimum 2000 karakter."
+    )
+
+
+def test_answer_rejects_missing_question():
+    """
+    Localize the validation error for a missing question field.
+    """
+    with _patched_pipeline(), TestClient(app) as client:
+        response = client.post(
+            "/api/answer",
+            json={},
+        )
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["msg"] == "Kolom ini wajib diisi."
+
+
+def test_answer_rejects_non_string_question():
+    """
+    Localize the validation error for a non-string question field.
+    """
+    with _patched_pipeline(), TestClient(app) as client:
+        response = client.post(
+            "/api/answer",
+            json={"question": 123},
+        )
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["msg"] == "Input harus berupa teks."
+
+
+def test_unknown_route_returns_localized_not_found():
+    """
+    Localize the framework's default 404 response.
+    """
+    with _patched_pipeline(), TestClient(app) as client:
+        response = client.get("/route-yang-tidak-ada")
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Endpoint tidak ditemukan."}
+
+
+def test_wrong_method_returns_localized_method_not_allowed():
+    """
+    Localize the framework's default 405 response.
+    """
+    with _patched_pipeline(), TestClient(app) as client:
+        response = client.post("/health")
+
+    assert response.status_code == 405
+    assert response.json() == {"detail": "Metode HTTP tidak diizinkan."}
+
+
+def test_stt_rejects_non_audio_file():
+    """
+    Reject uploads whose content type is not audio.
+    """
+    with _patched_pipeline(), TestClient(app) as client:
+        response = client.post(
+            "/api/stt",
+            files={
+                "audio": (
+                    "document.txt",
+                    b"This is not audio.",
+                    "text/plain",
+                )
+            },
+        )
+
+    assert response.status_code == 415
     assert response.json()["detail"] == (
-        "Uploaded audio file is empty."
+        "Tipe berkas tidak didukung. Silakan unggah berkas audio."
+    )
+
+
+def test_stt_rejects_empty_audio_file():
+    """
+    Reject zero-byte audio uploads.
+    """
+    with _patched_pipeline(), TestClient(app) as client:
+        response = client.post(
+            "/api/stt",
+            files={
+                "audio": (
+                    "empty.wav",
+                    b"",
+                    "audio/wav",
+                )
+            },
+        )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == (
+        "Berkas audio yang diunggah kosong."
     )
 
 
 def test_stt_rejects_oversized_audio_file():
-    with _patched_pipeline():
+    """
+    Reject uploads beyond the configured byte limit.
+    """
+    with _patched_pipeline(), TestClient(app) as client:
+        response = client.post(
+            "/api/stt",
+            files={
+                "audio": (
+                    "large.wav",
+                    b"a" * (settings.MAX_AUDIO_SIZE + 1),
+                    "audio/wav",
+                )
+            },
+        )
+
+    assert response.status_code == 413
+    assert response.json()["detail"] == (
+        "Berkas audio terlalu besar. Ukuran maksimum adalah 10 MB."
+    )
+
+
+def test_stt_returns_500_when_transcription_fails():
+    """
+    Return a localized 500 when transcription raises an unexpected error.
+    """
+    with _patched_pipeline() as (mock_stt, _):
+        mock_stt.transcribe.side_effect = ValueError("decoder exploded")
+
         with TestClient(app) as client:
             response = client.post(
                 "/api/stt",
                 files={
                     "audio": (
-                        "large.wav",
-                        b"a" * (settings.MAX_AUDIO_SIZE + 1),
+                        "valid.wav",
+                        _make_wav_bytes(),
                         "audio/wav",
                     )
                 },
             )
 
-    assert response.status_code == 413
-    assert response.json()["detail"] == (
-        "Audio file is too large. Maximum size is 10 MB."
-    )
+    assert response.status_code == 500
+    assert response.json()["detail"] == "Transkripsi suara gagal."
 
 
 def test_answer_returns_text_when_tts_fails():
+    """
+    Preserve the text answer when speech synthesis raises an exception.
+    """
     fake_retriever = MagicMock()
     fake_retriever.search.return_value = [
         {
@@ -243,12 +410,11 @@ def test_answer_returns_text_when_tts_fails():
     def _boom(_text: str):
         raise RuntimeError("tts exploded")
 
-    with _patched_pipeline(fake_retriever, fake_llm, _boom):
-        with TestClient(app) as client:
-            response = client.post(
-                "/api/answer",
-                json={"question": "Where is the podcast room?"},
-            )
+    with _patched_pipeline(fake_retriever, fake_llm, _boom), TestClient(app) as client:
+        response = client.post(
+            "/api/answer",
+            json={"question": "Where is the podcast room?"},
+        )
 
     assert response.status_code == 200
     data = response.json()
@@ -259,6 +425,9 @@ def test_answer_returns_text_when_tts_fails():
 
 
 def test_lifespan_cleans_up_services():
+    """
+    Release model and client references after the application lifespan exits.
+    """
     fake_retriever = MagicMock()
     fake_llm = MagicMock()
     fake_llm.client = MagicMock()
@@ -278,3 +447,53 @@ def test_lifespan_cleans_up_services():
         assert fake_llm.client is None
         assert fake_retriever.client is None
         assert fake_retriever.collection is None
+
+
+def test_answer_handles_retriever_failure():
+    """
+    Return an HTTP 500 when retrieval fails.
+    """
+    fake_retriever = MagicMock()
+    fake_retriever.search.side_effect = RuntimeError(
+        "ChromaDB connection failed"
+    )
+
+    with _patched_pipeline(fake_retriever) as (_, mock_tts), TestClient(app) as client:
+        response = client.post(
+            "/api/answer",
+            json={"question": "Where is the podcast room?"},
+        )
+
+    assert response.status_code == 500
+    mock_tts.synthesize.assert_not_called()
+
+
+def test_answer_handles_llm_failure():
+    """
+    Return an HTTP 500 when answer generation fails.
+    """
+    fake_retriever = MagicMock()
+    fake_retriever.search.return_value = [
+        {
+            "document": "Where is the podcast room?",
+            "metadata": {"answer": "The podcast room is on Floor 1."},
+            "distance": 0.2,
+        }
+    ]
+
+    fake_llm = MagicMock()
+    fake_llm.generate_answer.side_effect = RuntimeError(
+        "Gemini API failed"
+    )
+
+    with _patched_pipeline(
+        fake_retriever,
+        fake_llm,
+    ) as (_, mock_tts), TestClient(app) as client:
+        response = client.post(
+            "/api/answer",
+            json={"question": "Where is the podcast room?"},
+        )
+
+    assert response.status_code == 500
+    mock_tts.synthesize.assert_not_called()

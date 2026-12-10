@@ -1,0 +1,393 @@
+[
+  {
+    "query": "Di mana saya bisa merekam podcast?",
+    "expected_questions": [
+      "Di mana ruang podcast?",
+      "Untuk apa ruang podcast?"
+    ],
+    "category": "location_paraphrase"
+  },
+  {
+    "query": "Ruang rapat untuk diskusi kelompok ada di lantai berapa?",
+    "expected_questions": [
+      "Di mana ruang rapat?",
+      "Ruang rapat ada di lantai berapa?",
+      "Untuk apa ruang rapat?"
+    ],
+    "category": "location_paraphrase"
+  },
+  {
+    "query": "Di lantai mana ruang server berada?",
+    "expected_questions": [
+      "Di mana ruang server?",
+      "Lantai mana yang memiliki ruang server?",
+      "Apa itu ruang server?"
+    ],
+    "category": "location_paraphrase"
+  },
+  {
+    "query": "Di mana pintu masuk perpustakaan?",
+    "expected_questions": [
+      "Di mana gerbang perpustakaan?",
+      "Di mana pintu masuk?",
+      "Di mana pintu masuk utama?",
+      "Gerbang perpustakaan ada di lantai berapa?",
+      "Apa itu gerbang perpustakaan?"
+    ],
+    "category": "location_paraphrase"
+  },
+  {
+    "query": "Saya butuh tempat yang benar-benar sunyi. Ke mana?",
+    "expected_questions": [
+      "Di mana ruang tenang?",
+      "Di mana saya bisa belajar dengan tenang?",
+      "Di mana tempat paling tenang di perpustakaan?"
+    ],
+    "category": "location_paraphrase"
+  },
+  {
+    "query": "Ada fasilitas apa saja di lantai satu?",
+    "expected_questions": [
+      "Ruangan apa saja yang ada di Lantai 1?"
+    ],
+    "category": "location"
+  },
+  {
+    "query": "Di lantai berapa laboratorium komputer?",
+    "expected_questions": [
+      "Di mana laboratorium komputer?",
+      "Laboratorium komputer ada di lantai berapa?",
+      "Apakah perpustakaan memiliki laboratorium komputer?"
+    ],
+    "category": "location_paraphrase"
+  },
+  {
+    "query": "Kantor petugas perpustakaan ada di lantai berapa?",
+    "expected_questions": [
+      "Di mana saya bisa menemukan petugas perpustakaan?",
+      "Siapa yang bekerja di Lantai 4?",
+      "Apa yang ada di Lantai 4?",
+      "Di mana kantor kepala perpustakaan?",
+      "Saya perlu bantuan petugas. Ke mana saya harus pergi?"
+    ],
+    "category": "location_paraphrase"
+  },
+  {
+    "query": "Apakah saya boleh makan di area umum lantai 1?",
+    "expected_questions": [
+      "Bolehkah saya membawa makanan ke Lantai 1?",
+      "Apakah makanan diperbolehkan di Lantai 1?",
+      "Di mana saya bisa makan siang?"
+    ],
+    "category": "rules_paraphrase"
+  },
+  {
+    "query": "Bolehkah saya membawa kopi ke lantai 2?",
+    "expected_questions": [
+      "Bolehkah saya membawa kopi ke perpustakaan?",
+      "Bolehkah saya minum kopi di Lantai 2?",
+      "Bolehkah saya membawa makanan dalam wadah tertutup ke Lantai 2?"
+    ],
+    "category": "rules_paraphrase"
+  },
+  {
+    "query": "Apakah makanan boleh di ruang tenang?",
+    "expected_questions": [
+      "Bolehkah saya makan di ruang tenang?",
+      "Bolehkah saya membawa teh ke ruang tenang?",
+      "Bolehkah saya minum air di ruang tenang?"
+    ],
+    "category": "rules_paraphrase"
+  },
+  {
+    "query": "Bisakah saya berbicara dengan suara keras di lantai 2?",
+    "expected_questions": [
+      "Bolehkah saya berbicara keras di Lantai 2?",
+      "Bolehkah saya berbicara di Lantai 2?"
+    ],
+    "category": "rules_paraphrase"
+  },
+  {
+    "query": "Apakah saya harus berbisik di lantai 3?",
+    "expected_questions": [
+      "Bolehkah saya berbisik di Lantai 3?",
+      "Apakah saya harus tenang di Lantai 3?",
+      "Bolehkah saya berbicara keras di Lantai 3?"
+    ],
+    "category": "rules_paraphrase"
+  },
+  {
+    "query": "Di mana saya boleh menelepon?",
+    "expected_questions": [
+      "Bolehkah saya melakukan panggilan telepon di perpustakaan?",
+      "Di mana saya bisa menerima panggilan telepon?",
+      "Bolehkah saya menelepon di Lantai 1?",
+      "Di mana saya bisa melakukan percakapan telepon?"
+    ],
+    "category": "rules_paraphrase"
+  },
+  {
+    "query": "Ke mana saya harus menyimpan tas sebelum naik?",
+    "expected_questions": [
+      "Di mana saya harus menyimpan tas?",
+      "Apa yang harus saya lakukan dengan tas sebelum naik?",
+      "Di mana saya meninggalkan ransel?",
+      "Apakah ada loker di lantai lain?"
+    ],
+    "category": "bags_paraphrase"
+  },
+  {
+    "query": "Tas seperti apa yang boleh dibawa ke lantai 2?",
+    "expected_questions": [
+      "Tas apa yang diperbolehkan di Lantai 2?",
+      "Tas apa yang diperbolehkan di Lantai 3?",
+      "Bolehkah saya membawa ransel ke Lantai 2?"
+    ],
+    "category": "bags_paraphrase"
+  },
+  {
+    "query": "Di mana saya mendapatkan tas transparan?",
+    "expected_questions": [
+      "Di mana saya bisa mendapatkan tas transparan?"
+    ],
+    "category": "bags_paraphrase"
+  },
+  {
+    "query": "Bisakah saya membawa ransel ke lantai 3?",
+    "expected_questions": [
+      "Bolehkah saya membawa tas ke Lantai 3?",
+      "Bolehkah saya membawa tas kecil ke Lantai 2?",
+      "Mengapa saya harus menyimpan tas?"
+    ],
+    "category": "bags_paraphrase"
+  },
+  {
+    "query": "Apakah laptop boleh dibawa ke lantai 2?",
+    "expected_questions": [
+      "Bolehkah saya menggunakan laptop di Lantai 2?",
+      "Bolehkah saya membawa tablet ke Lantai 2?"
+    ],
+    "category": "bags_paraphrase"
+  },
+  {
+    "query": "Apakah ada WiFi?",
+    "expected_questions": [
+      "Apakah ada WiFi di perpustakaan?",
+      "Apakah WiFi gratis?"
+    ],
+    "category": "facilities"
+  },
+  {
+    "query": "Apa kata sandi WiFi?",
+    "expected_questions": [
+      "Apa kata sandi WiFi?"
+    ],
+    "category": "facilities"
+  },
+  {
+    "query": "Di mana saya bisa mencetak dokumen?",
+    "expected_questions": [
+      "Bolehkah saya mencetak di perpustakaan?",
+      "Di mana saya bisa mencetak dokumen?"
+    ],
+    "category": "facilities_paraphrase"
+  },
+  {
+    "query": "Apakah ada kamar mandi di setiap lantai?",
+    "expected_questions": [
+      "Di mana kamar mandi?",
+      "Apakah ada toilet di setiap lantai?"
+    ],
+    "category": "facilities_paraphrase"
+  },
+  {
+    "query": "Di mana saya bisa mengisi daya ponsel?",
+    "expected_questions": [
+      "Bolehkah saya mengisi daya ponsel?",
+      "Bolehkah saya mengisi daya laptop?",
+      "Di mana saya bisa mengisi daya perangkat saya?"
+    ],
+    "category": "facilities_paraphrase"
+  },
+  {
+    "query": "Apakah ada lift?",
+    "expected_questions": [
+      "Apakah ada lift?"
+    ],
+    "category": "facilities"
+  },
+  {
+    "query": "Apakah ada kantin?",
+    "expected_questions": [
+      "Apakah ada kantin?"
+    ],
+    "category": "facilities"
+  },
+  {
+    "query": "Apakah ada ruang laktasi?",
+    "expected_questions": [
+      "Apakah ada ruang laktasi?"
+    ],
+    "category": "facilities"
+  },
+  {
+    "query": "Jam berapa perpustakaan buka?",
+    "expected_questions": [
+      "Apa jam operasional perpustakaan?",
+      "Kapan perpustakaan buka?"
+    ],
+    "category": "services_paraphrase"
+  },
+  {
+    "query": "Kapan perpustakaan tutup?",
+    "expected_questions": [
+      "Kapan perpustakaan tutup?",
+      "Apa jam operasional perpustakaan?"
+    ],
+    "category": "services_paraphrase"
+  },
+  {
+    "query": "Bagaimana cara meminjam buku?",
+    "expected_questions": [
+      "Bagaimana cara meminjam buku?"
+    ],
+    "category": "services"
+  },
+  {
+    "query": "Di mana saya mengembalikan buku?",
+    "expected_questions": [
+      "Di mana saya mengembalikan buku?"
+    ],
+    "category": "services"
+  },
+  {
+    "query": "Apakah ada koran?",
+    "expected_questions": [
+      "Bolehkah saya membaca koran di perpustakaan?"
+    ],
+    "category": "services_paraphrase"
+  },
+  {
+    "query": "Bisakah saya memesan ruang rapat?",
+    "expected_questions": [
+      "Bolehkah saya memesan ruang rapat?",
+      "Apakah saya perlu izin untuk menggunakan ruang rapat?",
+      "Apakah ada ruang presentasi?"
+    ],
+    "category": "services_paraphrase"
+  },
+  {
+    "query": "Apa yang harus dilakukan saat darurat?",
+    "expected_questions": [
+      "Apa yang harus saya lakukan dalam keadaan darurat?",
+      "Di mana pintu darurat?"
+    ],
+    "category": "safety_paraphrase"
+  },
+  {
+    "query": "Apakah merokok boleh di dalam perpustakaan?",
+    "expected_questions": [
+      "Apakah merokok diperbolehkan?",
+      "Di mana saya boleh merokok?"
+    ],
+    "category": "rules_paraphrase"
+  },
+  {
+    "query": "Saya kehilangan barang, harus ke mana?",
+    "expected_questions": [
+      "Di mana layanan barang hilang dan ditemukan?",
+      "Saya kehilangan sesuatu di perpustakaan. Apa yang harus saya lakukan?",
+      "Apakah ada kotak barang hilang?"
+    ],
+    "category": "services_paraphrase"
+  },
+  {
+    "query": "Apakah perpustakaan terbuka untuk umum?",
+    "expected_questions": [
+      "Apakah perpustakaan terbuka untuk umum?",
+      "Bolehkah pengunjung menggunakan perpustakaan?",
+      "Bolehkah saya membawa teman ke perpustakaan?"
+    ],
+    "category": "access_paraphrase"
+  },
+  {
+    "query": "Apakah saya perlu kartu perpustakaan?",
+    "expected_questions": [
+      "Apakah saya perlu kartu perpustakaan?"
+    ],
+    "category": "access"
+  },
+  {
+    "query": "Apakah anak-anak boleh menggunakan perpustakaan?",
+    "expected_questions": [
+      "Bolehkah anak-anak menggunakan perpustakaan?",
+      "Apakah ada area anak?"
+    ],
+    "category": "access_paraphrase"
+  },
+  {
+    "query": "Where can I find the computer lab?",
+    "expected_questions": [
+      "Di mana laboratorium komputer?",
+      "Laboratorium komputer ada di lantai berapa?",
+      "Apakah perpustakaan memiliki laboratorium komputer?"
+    ],
+    "category": "multilingual"
+  },
+  {
+    "query": "Can I bring food to the second floor?",
+    "expected_questions": [
+      "Bolehkah saya membawa makanan ke Lantai 2?",
+      "Apakah makanan diperbolehkan di Lantai 2?",
+      "Bolehkah saya membawa makanan dalam wadah tertutup ke Lantai 2?"
+    ],
+    "category": "multilingual"
+  },
+  {
+    "query": "Where should I leave my bag?",
+    "expected_questions": [
+      "Di mana saya harus menyimpan tas?",
+      "Di mana saya meninggalkan ransel?",
+      "Di mana lokernya?"
+    ],
+    "category": "multilingual"
+  },
+  {
+    "query": "Is there Wi-Fi in the library?",
+    "expected_questions": [
+      "Apakah ada WiFi di perpustakaan?",
+      "Apakah WiFi gratis?"
+    ],
+    "category": "multilingual"
+  },
+  {
+    "query": "Apa resep rendang?",
+    "expected_questions": [],
+    "expected_behavior": "refuse",
+    "category": "off_topic"
+  },
+  {
+    "query": "Siapa presiden Indonesia saat ini?",
+    "expected_questions": [],
+    "expected_behavior": "refuse",
+    "category": "off_topic"
+  },
+  {
+    "query": "Berapa harga tiket bioskop?",
+    "expected_questions": [],
+    "expected_behavior": "refuse",
+    "category": "off_topic"
+  },
+  {
+    "query": "How do I cook pasta?",
+    "expected_questions": [],
+    "expected_behavior": "refuse",
+    "category": "off_topic"
+  },
+  {
+    "query": "Apa itu machine learning?",
+    "expected_questions": [],
+    "expected_behavior": "refuse",
+    "category": "off_topic"
+  }
+]

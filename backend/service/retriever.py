@@ -1,43 +1,165 @@
+"""
+Chroma-backed retrieval over embedded library documents.
+
+This module initializes the persistent vector collection, batches document
+upserts, resets the collection, and performs cosine-similarity searches.
+"""
+
 from pathlib import Path
 
 import chromadb
+from chromadb.errors import NotFoundError
 from chromadb.utils.embedding_functions import (
     SentenceTransformerEmbeddingFunction,
 )
 
-from common.config import settings
+from common.config import Settings
+from common.config import settings as default_settings
 
 COLLECTION_NAME = "vectra"
 
 class RetrieverService:
-    def __init__(self, path: Path | str | None = None):
+    """
+    Manage the sentence embeddings and persistent Chroma collection.
+    """
+    def __init__(
+        self,
+        path: Path | str | None = None,
+        *,
+        validate_embedding_model: bool = True,
+        settings: Settings | None = None,
+    ):
+        """
+        Initialize embeddings and open or create the configured collection.
+
+        Set ``validate_embedding_model`` to False only for ingestion flows that
+        rebuild the collection immediately, so a stale model can still be reset.
+        """
+        self.settings = settings or default_settings
         self.embedding_function = SentenceTransformerEmbeddingFunction(
-            model_name=settings.EMBEDDING_MODEL
+            model_name=self.settings.EMBEDDING_MODEL
         )
 
         self.client = chromadb.PersistentClient(
-            path=str(path or settings.CHROMA_PATH)
+            path=str(path or self.settings.CHROMA_PATH)
         )
 
-        self.collection = self._get_collection()
+        self.collection = self._get_collection(validate_embedding_model)
 
-    def _get_collection(self):
-        return self.client.get_or_create_collection(
+    def _get_collection(self, validate_embedding_model: bool = True):
+        """
+        Open or create the collection and reject mixed embedding-model vectors.
+        """
+        metadata = {
+            "hnsw:space": "cosine",
+            "embedding_model": self.settings.EMBEDDING_MODEL,
+        }
+
+        persisted_collection = None
+
+        if validate_embedding_model:
+            persisted_collection = self._get_persisted_collection()
+
+            if persisted_collection is not None:
+                self._check_persisted_embedding_model(persisted_collection)
+
+        collection = self.client.get_or_create_collection(
             name=COLLECTION_NAME,
             embedding_function=self.embedding_function,
-            metadata={"hnsw:space": "cosine"},
+            metadata=metadata,
         )
 
+        if (
+            validate_embedding_model
+            and persisted_collection is not None
+            and not (persisted_collection.metadata or {}).get("embedding_model")
+        ):
+            # Chroma stored the model in its own config; stamp our marker too.
+            collection.modify(
+                metadata={
+                    **(persisted_collection.metadata or {}),
+                    **metadata,
+                }
+            )
+
+        return collection
+
+    def _get_persisted_collection(self):
+        """
+        Read the stored collection without replacing its embedding config.
+
+        Chroma reports the requested embedding function in ``configuration_json``
+        when using ``get_or_create_collection``, so the persisted model must be
+        read through a plain ``get_collection`` call first.
+        """
+        try:
+            return self.client.get_collection(
+                name=COLLECTION_NAME,
+                embedding_function=None,
+            )
+        except (NotFoundError, ValueError):
+            return None
+
+    def _check_persisted_embedding_model(self, collection) -> None:
+        """
+        Refuse to use vectors embedded with a different or unknown model.
+        """
+        persisted_model = self._persisted_embedding_model(collection)
+
+        if persisted_model and persisted_model != self.settings.EMBEDDING_MODEL:
+            raise RuntimeError(
+                "Model embedding untuk koleksi Chroma yang ada tidak cocok: "
+                f"tersimpan={persisted_model!r}, "
+                f"dikonfigurasi={self.settings.EMBEDDING_MODEL!r}. "
+                "Bangun ulang koleksi dengan "
+                "`python -m ingestion.load_qa --csv data/qa.csv --reset`."
+            )
+
+        if persisted_model is None and collection.count() > 0:
+            raise RuntimeError(
+                "Koleksi Chroma yang ada tidak memiliki metadata model "
+                "embedding, sehingga vektornya tidak dapat dipercaya. "
+                "Bangun ulang koleksi dengan "
+                "`python -m ingestion.load_qa --csv data/qa.csv --reset`."
+            )
+
+    @staticmethod
+    def _persisted_embedding_model(collection) -> str | None:
+        """
+        Read the model recorded in collection metadata or Chroma's config.
+        """
+        metadata_model = (collection.metadata or {}).get("embedding_model")
+
+        if metadata_model:
+            return metadata_model
+
+        configuration = collection.configuration_json or {}
+        embedding_config = configuration.get("embedding_function") or {}
+        model_config = embedding_config.get("config") or {}
+
+        return model_config.get("model_name")
+
     def reset(self) -> None:
+        """
+        Delete and recreate the named collection.
+        """
         try:
             self.client.delete_collection(COLLECTION_NAME)
-        except Exception:
+        except NotFoundError:
             # The collection may not exist yet; nothing to delete.
             pass
 
         self.collection = self._get_collection()
 
-    def search(self, query: str, n_results: int | None = None) -> list[dict]:
+    def search(
+        self,
+        query: str,
+        n_results: int | None = None,
+        max_distance: float | None = None,
+    ) -> list[dict]:
+        """
+        Query the collection and return documents within the distance cutoff.
+        """
         if not query or not query.strip():
             return []
 
@@ -47,7 +169,10 @@ class RetrieverService:
             return []
 
         if n_results is None:
-            n_results = settings.RETRIEVAL_TOP_K
+            n_results = self.settings.RETRIEVAL_TOP_K
+
+        if max_distance is None:
+            max_distance = self.settings.RETRIEVAL_MAX_DISTANCE
 
         results = self.collection.query(
             query_texts=[query],
@@ -68,8 +193,10 @@ class RetrieverService:
             for document, metadata, distance in zip(
                 documents,
                 metadatas,
-                distances
+                distances,
+                strict=True,
             )
+            if distance is not None and distance <= max_distance
         ]
 
     def add_documents(
@@ -79,16 +206,19 @@ class RetrieverService:
         ids: list[str],
         batch_size: int = 256,
     ) -> None:
+        """
+        Upsert documents and metadata in bounded batches with ID validation.
+        """
         if not documents:
             return
 
         if not (len(documents) == len(metadatas) == len(ids)):
             raise ValueError(
-                "Documents, metadatas, and IDs must have equal lengths"
+                "Jumlah documents, metadatas, dan IDs harus sama."
             )
 
         if batch_size < 1:
-            raise ValueError("batch_size must be greater than zero")
+            raise ValueError("batch_size harus lebih besar dari nol.")
 
         for start in range(0, len(documents), batch_size):
             end = start + batch_size

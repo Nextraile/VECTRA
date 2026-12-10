@@ -30,7 +30,10 @@ cd backend
 python -m ingestion.load_qa --csv data/qa.csv --reset
 ```
 
-The bundled `data/qa.csv` contains English question/answer pairs.
+The bundled `data/qa.csv` contains Indonesian question/answer pairs. With
+`--reset`, a valid header-only CSV intentionally clears the collection; a
+malformed CSV or one containing data rows but no usable pairs fails before
+resetting, preserving the existing collection.
 
 ### Run the API
 
@@ -45,6 +48,18 @@ uvicorn service.main:app --reload
 cd backend
 python -m pytest
 ```
+
+### Evaluate retrieval quality
+
+```powershell
+cd backend
+python -m evaluation.evaluate_retrieval --top-k 5 --verbose
+```
+
+This scores the retriever against a manually written query set and reports
+recall@k, MRR, and distance-threshold behavior. It uses a temporary collection,
+so it never touches `backend/data/chroma`. See
+[`backend/docs/API.md`](backend/docs/API.md#retrieval-evaluation) for details.
 
 ### Run with Docker
 
