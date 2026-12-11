@@ -58,7 +58,7 @@ class Settings:
     TTS_LANGUAGE: str = os.getenv("TTS_LANGUAGE", "id")
     EMBEDDING_MODEL: str = os.getenv(
         "EMBEDDING_MODEL",
-        "sentence-transformers/all-MiniLM-L12-v2",
+        "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
     )
     CHROMA_PATH: Path = _read_path("CHROMA_PATH", "data/chroma")
     RETRIEVAL_TOP_K: int = _read_int("RETRIEVAL_TOP_K", 5)
