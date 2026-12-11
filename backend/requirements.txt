@@ -8,3 +8,7 @@ chromadb==1.5.9
 sentence-transformers==6.3.0
 google-genai==3.7.0
 numpy==2.5.5
+
+# Pin av (PyAV) version for faster-whisper compatibility
+# faster-whisper 1.2.1 uses 'metadata_errors' parameter which was removed in av>=14.0.0
+av==13.0.0
