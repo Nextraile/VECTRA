@@ -1,9 +1,16 @@
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from common.config import settings
+
+# Configure logging based on DEBUG setting
+logging.basicConfig(
+    level=logging.DEBUG if settings.DEBUG else logging.INFO,
+    format="%(levelname)s: %(message)s",
+)
 from service.llm import LLMService
 from service.retriever import RetrieverService
 from service.routes import router

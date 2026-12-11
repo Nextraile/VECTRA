@@ -117,6 +117,14 @@ async def generate_answer(
             payload.question,
         )
 
+        # Debug: log retrieved documents with distances (only when DEBUG=true)
+        if results:
+            logger.debug(f"Retrieved {len(results)} documents for query: {payload.question!r}")
+            for i, r in enumerate(results):
+                logger.debug(f"  [{i+1}] distance={r.get('distance', 'N/A'):.4f} | {r.get('document', '')[:100]}...")
+        else:
+            logger.debug(f"No documents retrieved for query: {payload.question!r}")
+
     except Exception as exc:
         logger.exception("Document retrieval failed")
         raise HTTPException(
