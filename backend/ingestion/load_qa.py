@@ -104,11 +104,12 @@ def load_qa(
         return 0
 
     documents = [question for question, _ in rows]
+    source = Path(csv_path).name
     metadatas = [
         {
             "question": question,
             "answer": answer,
-            "source": "qa.csv",
+            "source": source,
         }
         for question, answer in rows
     ]

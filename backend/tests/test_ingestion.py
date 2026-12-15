@@ -57,6 +57,25 @@ def test_load_qa_builds_documents_and_metadata(tmp_path):
     assert retriever.add_documents.call_args.kwargs == {"batch_size": 1}
 
 
+def test_load_qa_uses_csv_filename_as_source(tmp_path):
+    """
+    Derive the metadata source from the actual CSV filename, not a fixed value.
+    """
+    csv_path = tmp_path / "library_qa.csv"
+    csv_path.write_text(
+        "question,answer\n"
+        "Where is X?,X is here.\n",
+        encoding="utf-8",
+    )
+
+    retriever = MagicMock()
+
+    load_qa(csv_path, retriever)
+
+    metadatas = retriever.add_documents.call_args.args[1]
+    assert metadatas[0]["source"] == "library_qa.csv"
+
+
 def test_load_qa_returns_zero_for_empty_csv(tmp_path):
     """
     Avoid calling the retriever when the CSV contains no usable rows.
