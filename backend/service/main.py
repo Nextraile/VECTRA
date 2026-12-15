@@ -5,6 +5,7 @@ The lifespan hook loads local ML models and external clients once, while the
 remaining module creates HTTP middleware, routes, and the health endpoint.
 """
 
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -68,6 +69,16 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.state.environment = settings.ENVIRONMENT
+
+if settings.DEBUG:
+    # Gunicorn/uvicorn configure their own loggers only; application loggers
+    # (service.*) would otherwise stay at the root WARNING level and swallow
+    # logger.debug/info calls. Attach one stderr handler and lower the root
+    # level so DEBUG=true actually surfaces application logs.
+    logging.basicConfig(
+        level=logging.DEBUG,
+        format="%(levelname)s:     %(name)s - %(message)s",
+    )
 
 
 @app.exception_handler(StarletteHTTPException)
