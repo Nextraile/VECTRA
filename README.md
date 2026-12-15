@@ -14,10 +14,23 @@ answer generation (Gemini) → text-to-speech (Supertonic).
 
 ### Setup
 
+Linux/macOS:
+
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt -r requirements-dev.txt
+cp .env.example .env
+# Set GEMINI_API_KEY in backend/.env
+```
+
+Windows (PowerShell):
+
 ```powershell
 cd backend
-python -m venv ..\.venv
-..\.venv\Scripts\Activate.ps1
+python -m venv .venv
+.venv\Scripts\Activate.ps1
 pip install -r requirements.txt -r requirements-dev.txt
 Copy-Item .env.example .env
 # Set GEMINI_API_KEY in backend\.env
@@ -25,7 +38,7 @@ Copy-Item .env.example .env
 
 ### Load the knowledge base
 
-```powershell
+```bash
 cd backend
 python -m ingestion.load_qa --csv data/qa.csv --reset
 ```
@@ -37,21 +50,21 @@ resetting, preserving the existing collection.
 
 ### Run the API
 
-```powershell
+```bash
 cd backend
 uvicorn service.main:app --reload
 ```
 
 ### Run the tests
 
-```powershell
+```bash
 cd backend
 python -m pytest
 ```
 
 ### Evaluate retrieval quality
 
-```powershell
+```bash
 cd backend
 python -m evaluation.evaluate_retrieval --top-k 5 --verbose
 ```
@@ -62,6 +75,17 @@ so it never touches `backend/data/chroma`. See
 [`backend/docs/API.md`](backend/docs/API.md#retrieval-evaluation) for details.
 
 ### Run with Docker
+
+Linux/macOS:
+
+```bash
+cd backend
+cp .env.example .env
+# Set GEMINI_API_KEY in backend/.env
+docker compose -f docker/docker-compose.yml up --build
+```
+
+Windows (PowerShell):
 
 ```powershell
 cd backend
@@ -75,7 +99,7 @@ models in a named volume, and installs CPU-only Torch to keep the image small.
 The first startup downloads the Whisper, Supertonic, and embedding models; the
 healthcheck allows up to five minutes for that.
 
-```powershell
+```bash
 # Load QA data inside the container (first run or after CSV changes)
 docker compose -f docker/docker-compose.yml run --rm backend python -m ingestion.load_qa --csv data/qa.csv --reset
 ```

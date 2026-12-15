@@ -109,7 +109,7 @@ Gemini refuses or returns an invalid structured answer, the API falls back to an
 
 The ingestion script reads a CSV with `question` and `answer` columns:
 
-```powershell
+```bash
 cd backend
 python -m ingestion.load_qa --csv data/qa.csv --reset
 ```
@@ -126,7 +126,7 @@ them with reviewed answers before using retrieval results in production.
 If you change `EMBEDDING_MODEL`, rebuild the collection after updating the
 setting:
 
-```powershell
+```bash
 cd backend
 python -m ingestion.load_qa --csv data/qa.csv --reset
 ```
@@ -143,7 +143,7 @@ different models cannot be compared safely.
 multilingual, and off-topic queries. It builds a temporary collection in a
 throwaway directory, so it never reads or modifies `data/chroma`:
 
-```powershell
+```bash
 cd backend
 python -m evaluation.evaluate_retrieval --top-k 5 --verbose
 ```
@@ -158,7 +158,7 @@ matches, a distance-threshold sweep, a per-category breakdown, and the
 per-query status of out-of-scope questions at `RETRIEVAL_MAX_DISTANCE`. Use
 `--models` to compare embedding models on the same queries:
 
-```powershell
+```bash
 python -m evaluation.evaluate_retrieval --models "sentence-transformers/all-MiniLM-L12-v2,sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 ```
 
@@ -191,7 +191,7 @@ collection, so it is not part of `pytest`.
 
 From `backend/`:
 
-```powershell
+```bash
 docker compose -f docker/docker-compose.yml up --build
 ```
 
@@ -218,7 +218,7 @@ or raise the timeout to exceed expected first-start downloads.
 
 To load QA data inside the container:
 
-```powershell
+```bash
 docker compose -f docker/docker-compose.yml run --rm backend python -m ingestion.load_qa --csv data/qa.csv --reset
 ```
 
