@@ -1,0 +1,171 @@
+.debug-tools {
+  position: fixed;
+  left: 24px;
+  bottom: 24px;
+  z-index: 1000;
+  font-family: inherit;
+}
+
+.debug-tools-trigger {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--on-surface);
+  color: var(--surface);
+  cursor: pointer;
+  box-shadow: 0 4px 20px rgb(0 0 0 / 12%);
+  transition: 160ms ease;
+}
+
+.debug-tools-trigger:hover {
+  transform: translateY(-2px);
+}
+
+.debug-panel {
+  width: 300px;
+  margin-bottom: 12px;
+  padding: 16px;
+  border-radius: 4px;
+  background: var(--on-surface);
+  color: var(--surface);
+  transition:
+      background-color 2000ms ease,
+      border-color 2000ms ease;
+}
+
+.debug-panel-header,
+.debug-panel-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.debug-panel-header {
+  margin-bottom: 18px;
+}
+
+.debug-panel-header h3 {
+  margin: 4px 0 0;
+  font-size: 15px;
+}
+
+.debug-panel-header button {
+  display: grid;
+  place-items: center;
+  padding: 6px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.debug-panel-eyebrow,
+.debug-panel-label {
+  color: var(--text);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
+
+.debug-panel-body {
+  display: grid;
+  gap: 18px;
+}
+
+.debug-panel-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.debug-panel-navigation button {
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--surface);
+  font-size: 11px;
+  cursor: pointer;
+  transition: 160ms ease;
+}
+
+.debug-panel-navigation button:hover,
+.debug-panel-navigation button.active {
+  border-color: var(--text-h);
+  background: var(--on-surface-variant);
+  color: var(--surface);
+}
+
+.debug-panel-content {
+  min-width: 0;
+}
+
+.debug-panel-section {
+  margin-top: 18px;
+}
+
+.debug-panel-label {
+  display: block;
+  margin-bottom: 10px;
+}
+
+.debug-panel-states {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.debug-panel-states button {
+  padding: 9px;
+  border: 1px solid var(--outline);
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+  transition: 160ms ease;
+}
+
+.debug-panel-states button:hover,
+.debug-panel-states button.active {
+  border-color: var(--on-surface-variant);
+  background: var(--on-surface-variant);
+  color: var(--bg);
+}
+
+.debug-panel-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+}
+
+.debug-panel-option span {
+  display: grid;
+  gap: 4px;
+}
+
+.debug-panel-option strong {
+  font-size: 12px;
+}
+
+.debug-panel-option small {
+  color: var(--text);
+  font-size: 10px;
+}
+
+.debug-panel-footer {
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 11px;
+}
+
+.debug-panel-footer span {
+  color: var(--text);
+}

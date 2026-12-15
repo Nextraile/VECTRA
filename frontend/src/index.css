@@ -1,0 +1,177 @@
+@import "tailwindcss";
+
+:root {
+    color-scheme: light;
+    
+    --surface: #FCFAFF;
+    --on-surface: #010110;
+    --surface-variant: #E9EAF1;
+    --on-surface-variant: #4B4B57;
+
+    --inverse-surface: #252535;
+    --inverse-on-surface: #F2F0F8;
+    --inverse-primary: #C0C8FF;
+
+    --primary:  #000352;
+    --on-primary:  #FDFFFA;
+    --primary-container: #DDE0F0;
+    --on-primary-container: #000352;
+
+    --secondary: #54566C;
+    --on-secondary: #FFFFFF;
+    --secondary-container: #BCC4DB;
+    --on-secondary-container: #171A35;
+
+    --tertiary: #51545B;
+    --on-tertiary: #FFFFFF;
+    --tertiary-container: #D9DCE2;
+    --on-tertiary-container: #191B20;
+
+    --error: #BA1A1A;
+    --on-error: #FFFFFF;
+    --error-container: #FFDAD6;
+    --on-error-container: #410002;
+
+    --outline: 	#777985;
+    --outline-variant: #C8C9D2;
+    --shadow: #000000;
+}
+
+[data-theme="dark"] {
+    color-scheme: dark;
+
+    --surface: 	#000114;
+    --on-surface: #FCFAFF;
+    --surface-variant: #292A3A;
+    --on-surface-variant: #C5C5D0;
+
+    --inverse-surface: #E5E4ED;
+    --inverse-on-surface: #252535;
+    --inverse-primary: #343D8C;
+
+    --primary:  #BFC7FF;
+    --on-primary:  #000114;
+    --primary-container: #202957;
+    --on-primary-container: #E0E4FF;
+
+    --secondary: #BCC4DB;
+    --on-secondary: #171A35;
+    --secondary-container: #373B55;
+    --on-secondary-container: #E0E3F3;
+
+    --tertiary: #C5C7CE;
+    --on-tertiary: #202127;
+    --tertiary-container: #393B43;
+    --on-tertiary-container: #E1E2E9;
+
+    --error: #FFB4AB;
+    --on-error: #690005;
+    --error-container: #93000A;
+    --on-error-container: #FFDAD6;
+
+    --outline: 	#92939E;
+    --outline-variant: #414250;
+    --shadow: #000000;
+}
+
+@layer base {
+    body {
+        @apply font-sans antialiased;
+
+        background: var(--surface);
+        color: var(--on-surface);
+
+        transition:
+           background-color 2000ms ease,
+           color 2000ms ease;
+
+        margin: 0;
+        font-synthesis: none;
+        text-rendering: optimizeLegibility;
+    }
+
+    h1, h2, h3, h4, h5, h6 {
+        @apply font-display;
+
+        /* @media (max-width: 1024px) {
+          font-size: 20px;
+        } idk what to do yet */
+    }
+
+    p {
+        margin: 0;
+    }
+
+    code, pre, kbd, samp {
+        @apply font-mono;
+        color: var(--on-error-container);
+        background-color: var(--error-container);
+
+    }
+}
+
+@font-face {
+	font-family: "Space Grotesk";
+	font-style: normal;
+	font-weight: 300 700;
+	font-display: swap;
+	src: url("./assets/fonts/Space_Grotesk/Space-Grotesk-Latin.woff2") format("woff2");
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+	U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: "Space Grotesk";
+	font-style: normal;
+	font-weight: 300 700;
+	font-display: swap;
+	src: url("./assets/fonts/Space_Grotesk/Space-Grotesk-Latin-Extended.woff2") format("woff2");
+	unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308,
+	U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+	font-family: "Inter";
+	font-style: normal;
+	font-weight: 100 900;
+	font-display: swap;
+	src: url("./assets/fonts/Inter/Inter-Latin.woff2") format("woff2");
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6,
+	U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: "Inter";
+	font-style: normal;
+	font-weight: 100 900;
+	font-display: swap;
+	src: url("./assets/fonts/Inter/Inter-Latin-Extended.woff2") format("woff2");
+	unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
+	U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+	font-family: "JetBrains Mono";
+	font-style: normal;
+	font-weight: 100 800;
+	font-display: swap;
+	src: url("./assets/fonts/JetBrains_Mono/JetBrains-Mono-Latin.woff2") format("woff2");
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+	U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+    font-family: "JetBrains Mono";
+	font-style: normal;
+	font-weight: 100 800;
+	font-display: swap;
+	src: url("./assets/fonts/JetBrains_Mono/JetBrains-Mono-Latin-Extended.woff2") format("woff2");
+	unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308,
+	U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@theme {
+    --font-display: "Space Grotesk", sans-serif;
+    --font-sans: "Inter", sans-serif;
+    --font-mono: "JetBrains Mono", monospace;
+}
