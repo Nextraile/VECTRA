@@ -69,7 +69,14 @@ Content-Type: `application/json`
   "confidence": "confident",
   "text_answer": "Ruang podcast berada di Lantai 1.",
   "duration": 1.75,
-  "audio_base64": "BASE64_ENCODED_WAV_AUDIO"
+  "audio_base64": "BASE64_ENCODED_WAV_AUDIO",
+  "references": [
+    {
+      "question": "Di mana ruang podcast?",
+      "answer": "Ruang podcast berada di Lantai 1.",
+      "source": "qa.csv"
+    }
+  ]
 }
 ```
 
@@ -79,6 +86,11 @@ Content-Type: `application/json`
 | text_answer | String | Generated answer for display |
 | duration | Number | Audio duration in seconds |
 | audio_base64 | String | Base64-encoded WAV audio (empty string when TTS fails) |
+| references | Array | Knowledge-base entries retrieved for this question; empty when retrieval matched nothing |
+
+Each `references` entry is the retrieved QA pair that was fed to the LLM as
+context. References are returned regardless of `confidence`, so clients can
+display the supporting data even when the answer is `unsure`.
 
 ### Confidence Types
 
@@ -98,7 +110,8 @@ Gemini refuses or returns an invalid structured answer, the API falls back to an
 - Audio is transported as Base64 inside JSON, rather than raw binary.
 - The answer pipeline is retrieval → LLM structured output → TTS.
 - Retrieved context is built from `document` plus `metadata["answer"]` when the
-  knowledge base stores question/answer pairs.
+  knowledge base stores question/answer pairs. The same entries are returned in
+  `references`, without the internal distance score.
 - CORS is enabled for the origins in `CORS_ORIGINS`.
 - The endpoint is unauthenticated and calls Gemini; keep it on localhost or add
   auth/rate limiting before exposing it publicly.
@@ -245,6 +258,14 @@ interface AnswerResponse {
   text_answer: string;                 // Answer text for display
   duration: number;                    // Audio duration in seconds
   audio_base64: string;                // Base64-encoded WAV audio (empty if TTS fails)
+  references: Reference[];             // Retrieved knowledge-base entries used as context
+}
+
+// Retrieved knowledge-base entry
+interface Reference {
+  question: string;  // Retrieved question / document text
+  answer: string;    // Stored answer for that question
+  source: string;    // Origin of the entry (e.g. "qa.csv")
 }
 
 // Confidence enum

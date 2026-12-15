@@ -21,6 +21,7 @@ from service.messages import UNSURE_NO_DOCUMENTS
 from service.schemas import (
     AnswerRequest,
     AnswerResponse,
+    Reference,
     STTResponse,
 )
 from service.stt import AudioValidationError
@@ -46,6 +47,25 @@ def format_context(results: list[dict]) -> str:
             parts.append(result["document"])
 
     return "\n\n".join(parts)
+
+
+def build_references(results: list[dict]) -> list[Reference]:
+    """
+    Convert retrieved documents into the reference entries returned to clients.
+    """
+    references = []
+
+    for result in results:
+        metadata = result.get("metadata") or {}
+        references.append(
+            Reference(
+                question=result.get("document", ""),
+                answer=metadata.get("answer", ""),
+                source=metadata.get("source", ""),
+            )
+        )
+
+    return references
 
 
 @router.post("/api/stt", response_model=STTResponse)
@@ -191,4 +211,5 @@ async def generate_answer(
         text_answer=assistant_response.text_answer,
         duration=duration,
         audio_base64=audio_base64,
+        references=build_references(results),
     )

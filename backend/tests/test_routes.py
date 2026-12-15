@@ -64,7 +64,11 @@ def test_answer_returns_structured_payload():
     fake_retriever.search.return_value = [
         {
             "document": "Where is the podcast room?",
-            "metadata": {"answer": "The podcast room is on Floor 1."},
+            "metadata": {
+                "question": "Where is the podcast room?",
+                "answer": "The podcast room is on Floor 1.",
+                "source": "qa.csv",
+            },
             "distance": 0.2,
         }
     ]
@@ -92,6 +96,13 @@ def test_answer_returns_structured_payload():
     assert data["text_answer"] == "The podcast room is on Floor 1."
     assert data["duration"] == 1.25
     assert base64.b64decode(data["audio_base64"]) == b"fake-wav-data"
+    assert data["references"] == [
+        {
+            "question": "Where is the podcast room?",
+            "answer": "The podcast room is on Floor 1.",
+            "source": "qa.csv",
+        }
+    ]
 
     fake_llm.generate_answer.assert_called_once()
     assert fake_llm.generate_answer.call_args.args[0] == (
@@ -147,8 +158,50 @@ def test_answer_returns_unsure_when_no_documents_found():
     assert data["confidence"] == "unsure"
     assert "tidak menemukan" in data["text_answer"]
     assert data["duration"] == 0.5
+    assert data["references"] == []
     fake_llm.generate_answer.assert_not_called()
     assert mock_tts.synthesize.call_args.args[0] == data["text_answer"]
+
+
+def test_answer_returns_references_even_when_unsure():
+    """
+    Include retrieved references even when Gemini returns an unsure answer.
+    """
+    fake_retriever = MagicMock()
+    fake_retriever.search.return_value = [
+        {
+            "document": "Where is the server room?",
+            "metadata": {
+                "answer": "The server room is on Floor 1.",
+                "source": "qa.csv",
+            },
+            "distance": 0.55,
+        }
+    ]
+
+    fake_llm = MagicMock()
+    fake_llm.generate_answer.return_value = AssistantResponse(
+        confidence="unsure",
+        text_answer="Maaf, saya tidak yakin.",
+        text_tts="Maaf, saya tidak yakin.",
+    )
+
+    with _patched_pipeline(fake_retriever, fake_llm), TestClient(app) as client:
+        response = client.post(
+            "/api/answer",
+            json={"question": "Where is the server room?"},
+        )
+
+    data = response.json()
+    assert data["confidence"] == "unsure"
+    assert data["references"] == [
+        {
+            "question": "Where is the server room?",
+            "answer": "The server room is on Floor 1.",
+            "source": "qa.csv",
+        }
+    ]
+    assert "distance" not in data["references"][0]
 
 
 def test_stt_returns_transcribed_text_and_language():

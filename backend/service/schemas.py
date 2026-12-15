@@ -42,11 +42,22 @@ class AnswerRequest(BaseModel):
         return value
 
 
+class Reference(BaseModel):
+    """
+    A knowledge-base entry retrieved as context for the generated answer.
+    """
+    question: str
+    answer: str
+    source: str
+
+
 class AnswerResponse(BaseModel):
     """
-    Answer payload containing confidence, text, duration, and optional Base64 WAV.
+    Answer payload containing confidence, text, duration, optional Base64 WAV,
+    and the retrieved references the answer was based on.
     """
     confidence: Literal["confident", "unsure"]
     text_answer: str
     duration: float
     audio_base64: str
+    references: list[Reference] = Field(default_factory=list)
