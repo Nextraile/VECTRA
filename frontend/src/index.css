@@ -2,7 +2,7 @@
 
 :root {
     color-scheme: light;
-    
+
     --surface: #FCFAFF;
     --on-surface: #010110;
     --surface-variant: #E9EAF1;
@@ -37,7 +37,7 @@
     --shadow: #000000;
 }
 
-[data-theme="dark"] {
+:root[data-theme="dark"] {
     color-scheme: dark;
 
     --surface: 	#000114;
@@ -74,6 +74,12 @@
     --shadow: #000000;
 }
 
+@theme {
+    --font-display: "Space Grotesk", sans-serif;
+    --font-sans: "Inter", sans-serif;
+    --font-mono: "JetBrains Mono", monospace;
+}
+
 @layer base {
     body {
         @apply font-sans antialiased;
@@ -82,8 +88,8 @@
         color: var(--on-surface);
 
         transition:
-           background-color 2000ms ease,
-           color 2000ms ease;
+           background-color 1500ms ease,
+           color 1500ms ease;
 
         margin: 0;
         font-synthesis: none;
@@ -92,10 +98,6 @@
 
     h1, h2, h3, h4, h5, h6 {
         @apply font-display;
-
-        /* @media (max-width: 1024px) {
-          font-size: 20px;
-        } idk what to do yet */
     }
 
     p {
@@ -106,7 +108,6 @@
         @apply font-mono;
         color: var(--on-error-container);
         background-color: var(--error-container);
-
     }
 }
 
@@ -168,10 +169,4 @@
 	src: url("./assets/fonts/JetBrains_Mono/JetBrains-Mono-Latin-Extended.woff2") format("woff2");
 	unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308,
 	U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
-@theme {
-    --font-display: "Space Grotesk", sans-serif;
-    --font-sans: "Inter", sans-serif;
-    --font-mono: "JetBrains Mono", monospace;
 }

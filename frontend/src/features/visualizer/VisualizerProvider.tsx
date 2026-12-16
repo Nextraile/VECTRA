@@ -55,13 +55,7 @@ export function VisualizerProvider({
   }, []);
 
   const handleMicStop = useCallback(() => {
-    // Only leave the listening state; never clobber a state that was
-    // set after the mic stopped (e.g. simulated "speaking" from debug).
-    setState((prev) =>
-      prev.status === "playing" && prev.source === "user"
-        ? { status: "idle" }
-        : prev
-    );
+    setState({ status: "idle" });
   }, []);
 
   const {

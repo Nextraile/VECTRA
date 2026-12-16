@@ -70,12 +70,17 @@ export function useCircularVisualizer({
       const cx = width / 2;
       const cy = height / 2;
 
+      // visualizer size
       const radius = Math.min(width, height) * 0.32;
+
+      // height of the wave, don't change it.
       const amplitude = radius * 0.8;
 
       const smoothing = 1 - Math.exp(-deltaTime / 180);
-      rotation = (rotation + deltaTime * 0.00006) % (Math.PI * 2);
- 
+
+      // rotation value
+      rotation = (rotation + deltaTime * 0.0002) % (Math.PI * 2); // slow: 0.00006 average:0.0002
+
       for (let i = 0; i < sampleCount; i++) {
         const angle = (i / sampleCount) * Math.PI * 2;
         let target = 0;
@@ -97,9 +102,9 @@ export function useCircularVisualizer({
         }
 
         if (state.status === "playing") {
+          // the loop below only processes the samples.
           if (analyser && data.length > 0) {
-            // Read audio data once per frame.
-            // The loop below only processes the samples.
+            // read audio data once per frame.
             if (i === 0) {
               analyser.getByteTimeDomainData(data);
             }
@@ -121,7 +126,7 @@ export function useCircularVisualizer({
             const average = total / (windowSize * 2 + 1);
             target = (average - 128) / 128;
           } else if (state.simulated) {
-            // Simulated audio for developer testing.
+            // simulated audio output for dev testing.
             const speech =
               Math.sin(time * 0.0013) * 0.4 +
               Math.sin(time * 0.0027) * 0.35 +
@@ -147,7 +152,7 @@ export function useCircularVisualizer({
           }
         }
 
-        // Smoothly move toward the new state's waveform.
+        // smoothly move toward the new state's waveform.
         smoothedData[i] +=
           (target - smoothedData[i]) * smoothing;
       }
@@ -166,7 +171,7 @@ export function useCircularVisualizer({
         });
       }
     };
-    
+
     rafId = requestAnimationFrame(draw)
 
     return () => {

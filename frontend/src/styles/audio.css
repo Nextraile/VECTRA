@@ -1,0 +1,237 @@
+.audio-experience {
+  position: relative;
+  display: grid;
+  grid-template-areas: "content";
+  width: 100%;
+  min-height: 280px;
+}
+
+/*.audio-experience .is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}*/
+
+.audio-experience__idle,
+.audio-experience__active {
+  grid-area: content;
+  width: 100%;
+  min-width: 0;
+  gap: 1.5rem
+}
+
+.audio-experience__idle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  transition:
+    opacity 0.3s ease,
+    visibility 0.3s ease;
+}
+
+.audio-experience__active {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.audio-experience__idle h1 {
+  font-size: 32px;
+}
+
+.audio-experience__idle p {
+  max-width: 520px;
+  margin: 0;
+  line-height: 1.7;
+}
+
+.audio-experience__idle .audio-button {
+  margin-top: 0.5rem;
+}
+
+.audio-button {
+  position: relative;
+  z-index: 2;
+  cursor: pointer;
+}
+
+.audio-button-fill,
+.audio-button-icon {
+  pointer-events: none;
+}
+
+/*New*/
+.audio-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  min-height: 100px;
+  color: var(--on-surface-variant);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  text-align: center;
+}
+
+.audio-loading__indicator {
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--on-surface-variant);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: audio-spin 0.8s linear infinite;
+}
+/**/
+
+@keyframes audio-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.audio-visual-state {
+  display: grid;
+  width: 100%;
+  min-height: 100px;
+}
+
+.audio-bar-visualizer,
+.audio-transcript {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.audio-bar-visualizer {
+  justify-content: center;
+  gap: 5px;
+  height: 64px;
+  overflow: hidden;
+}
+
+.audio-bar-visualizer span {
+  width: 3px;
+  height: 12px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: var(--primary);
+  transform: scaleY(0.15);
+  transform-origin: center;
+  will-change: transform;
+}
+
+/*.audio-transcript {
+  visibility: hidden;
+  opacity: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  width: 100%;
+  min-height: 100px;
+}*/
+
+.audio-transcript {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  width: 100%;
+  min-height: 100px;
+}
+
+.audio-transcript__input {
+  width: 100%;
+  min-height: 100px;
+  padding: 0;
+  resize: vertical;
+
+  color: var(--on-surface);
+  background: transparent;
+  /*border: none;
+  outline: none;*/
+
+  outline: 1px dashed  var(--primary);
+  outline-offset: 8px;
+  border-radius: 2px;
+
+  font-family: "Space Grotesk", sans-serif;
+  font-size: clamp(1rem, 2vw, 1.3rem);
+  line-height: 1.7;
+}
+
+.audio-transcript__input::placeholder {
+  color: var(--on-surface-variant);
+  opacity: 0.6;
+}
+
+.audio-transcript__input:focus-visible {
+  outline: 1px solid var(--primary);
+  outline-offset: 8px;
+  border-radius: 2px;
+}
+
+.audio-transcript__input:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.audio-transcript__status {
+  margin-top: 1rem;
+  color: var(--on-surface-variant);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.65rem;
+  letter-spacing: 0.15em;
+}
+
+.audio-controls {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  width: 100%;
+}
+
+.audio-stop-button {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  aspect-ratio: 1;
+  color: var(--on-surface);
+  background: transparent;
+  border: 1px solid var(--on-surface-variant);
+  border-radius: 50%;
+  cursor: pointer;
+  transition:
+    color 0.3s ease,
+    background 0.3s ease,
+    border-color 0.3s ease,
+    transform 0.2s ease;
+}
+
+.audio-stop-button:hover {
+  color: var(--on-primary);
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.audio-stop-button:active {
+  transform: scale(0.94);
+}
+
+.audio-error {
+  color: #d94b4b;
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .audio-stop-button {
+    transition: none;
+  }
+}

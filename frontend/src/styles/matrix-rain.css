@@ -1,0 +1,35 @@
+.matrix-rain {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+
+  font-family: "JetBrains Mono", monospace;
+  color: var(--on-surface);
+
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    black 15%,
+    black 85%,
+    transparent
+  );
+}
+
+.matrix-rain__stream {
+  position: absolute;
+  top: 0;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  font-size: 16px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.matrix-rain__stream span {
+  opacity: 0.65;
+}
