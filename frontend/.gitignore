@@ -23,3 +23,9 @@ Thumbs.db
 .vscode/
 *.swp
 *.log
+
+# Frontend (Node/Vite)
+node_modules/
+dist/
+dist-ssr/
+*.local
