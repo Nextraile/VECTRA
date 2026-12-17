@@ -6,6 +6,8 @@ import AudioInputExperience, { AudioInputExperienceHandle } from "@/components/a
 import { gsap } from "gsap";
 import { useGSAP } from "@gsap/react";
 import ResponseScreen from "@/components/response/ResponseScreen";
+import { getAnswer, transcribeAudio } from "@/network/api";
+import type { Reference } from "@/types/api";
 
 gsap.registerPlugin(useGSAP);
 
@@ -15,6 +17,8 @@ export default function Main() {
   // const response = "I found several books about artificial intelligence in our library collection.";
   const [pagePhase, setPagePhase] = useState<PagePhase>("input");
   const [response, setResponse] = useState("");
+  const [references, setReferences] = useState<Reference[]>([]);
+  const [answerAudio, setAnswerAudio] = useState("");
   const [experienceKey, setExperienceKey] = useState(0);
 
   const { setState } = useVisualizerContext();
@@ -33,17 +37,22 @@ export default function Main() {
   //   return "Can you help me find books about artificial intelligence?";
   // };
 
-  // Replace this mock with your transcription backend.
   const handleTranscribe = async (audio: Blob): Promise<string> => {
-    console.info("Audio ready for transcription:", {
-      type: audio.type,
-      size: audio.size,
-    });
+    // The backend validates the upload by extension, so name the file
+    // after the recorder's actual mime type.
+    const extension = audio.type.includes("ogg")
+      ? "ogg"
+      : audio.type.includes("mp4")
+        ? "m4a"
+        : "webm";
 
-    // Example:
-    // return await transcribeAudio(audio);
+    const result = await transcribeAudio(audio, `audio.${extension}`);
 
-    return "Can you help me find books about artificial intelligence and machine learning?";
+    if (!result.text.trim()) {
+      throw new Error("No speech was detected in the recording.");
+    }
+
+    return result.text;
   };
 
   // // Called when the user submits the reviewed transcript.
@@ -70,32 +79,30 @@ export default function Main() {
   //   }
   // };
 
-  // Replace this mock with your AI model backend.
   const handleSend = async (query: string): Promise<void> => {
     setResponse("");
+    setReferences([]);
+    setAnswerAudio("");
     setPagePhase("loading");
 
     // Trigger the circular visualizer's loading state.
     setState({ status: "loading" });
 
     try {
-      console.info("Sending query:", query);
+      const result = await getAnswer(query);
 
-      // Example:
-      // const result = await askModel(query);
-
-      // Replace this later with your actual model request.
-      const result = {
-        text: "I found several books about artificial intelligence in our library collection.",
-      };
-
-      setResponse(result.text);
+      setResponse(result.text_answer);
+      setReferences(result.references);
+      setAnswerAudio(result.audio_base64);
 
       setPagePhase("response");
-      // Trigger the model's speaking state.
+      // Trigger the model's speaking state. The TTS audio is played by
+      // ResponseScreen; simulated keeps the visualizer animating, since
+      // the recorder stream has already stopped by this point.
       setState({
         status: "playing",
         source: "model",
+        simulated: true,
       });
     } catch (error) {
       setPagePhase("input");
@@ -116,6 +123,8 @@ export default function Main() {
   // Reset the entire interaction.
   const handleReset = () => {
     setResponse("");
+    setReferences([]);
+    setAnswerAudio("");
     setPagePhase("input");
     setState({ status: "idle" });
 
@@ -125,16 +134,20 @@ export default function Main() {
 
   const handleTryAgain = () => {
     shouldListenRef.current = true;
-  
+
     setResponse("");
+    setReferences([]);
+    setAnswerAudio("");
     setPagePhase("input");
     setExperienceKey((key) => key + 1);
   };
   
   const handleFinish = () => {
     shouldListenRef.current = false;
-  
+
     setResponse("");
+    setReferences([]);
+    setAnswerAudio("");
     setPagePhase("input");
     setState({ status: "idle" });
     setExperienceKey((key) => key + 1);
@@ -274,6 +287,8 @@ export default function Main() {
       >
         <ResponseScreen
           response={response}
+          references={references}
+          audioBase64={answerAudio}
           onTryAgain={handleTryAgain}
           onFinish={handleFinish}
         />

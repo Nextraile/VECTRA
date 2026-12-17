@@ -73,6 +73,9 @@ const AudioInputExperience = forwardRef<
   const streamRef = useRef<MediaStream | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  // Guards against a second start while getUserMedia is still pending
+  // (phase only changes after the await resolves).
+  const startingRef = useRef(false);
 
   const initializedRef = useRef(false);
   const previousPhaseRef = useRef<ExperiencePhase>("idle");
@@ -89,7 +92,8 @@ const AudioInputExperience = forwardRef<
 
   // Start microphone and audio recording.
   const handleStart = async () => {
-    if (phase !== "idle") return;
+    if (phase !== "idle" || startingRef.current) return;
+    startingRef.current = true;
 
     setError("");
     setTranscript("");
@@ -136,6 +140,8 @@ const AudioInputExperience = forwardRef<
       console.error("Microphone access failed:", error);
       stopMicrophone();
       setError("Microphone access is unavailable. Please check your permissions.");
+    } finally {
+      startingRef.current = false;
     }
   };
 
@@ -211,12 +217,14 @@ const AudioInputExperience = forwardRef<
       setTranscript(result);
       setPhase("review");
     } catch (error) {
-      console.error("Transcription failed:", error);
-
       stopMicrophone();
       recorderRef.current = null;
 
-      setError("Unable to transcribe your audio. Please try again.");
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Unable to transcribe your audio. Please try again."
+      );
       setPhase("idle");
     }
   };
@@ -245,9 +253,11 @@ const AudioInputExperience = forwardRef<
       await onSend(transcript.trim());
       setPhase("sent");
     } catch (error) {
-      console.error("Submission failed:", error);
-
-      setError("Unable to process your request. Please try again.");
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Unable to process your request. Please try again."
+      );
       setPhase("review");
     }
   };
@@ -354,6 +364,7 @@ const AudioInputExperience = forwardRef<
     const frequencyData = new Uint8Array(analyser.frequencyBinCount);
 
     let animationFrame = 0;
+    let cancelled = false;
 
     const updateBars = () => {
       analyser.getByteFrequencyData(frequencyData);
@@ -382,6 +393,7 @@ const AudioInputExperience = forwardRef<
           await audioContext.resume();
         }
 
+        if (cancelled) return;
         updateBars();
       } catch (error) {
         console.error("Audio context failed:", error);
@@ -391,6 +403,7 @@ const AudioInputExperience = forwardRef<
     void startAudio();
 
     return () => {
+      cancelled = true;
       cancelAnimationFrame(animationFrame);
       source.disconnect();
       analyser.disconnect();
