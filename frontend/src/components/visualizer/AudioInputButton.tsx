@@ -1,5 +1,6 @@
 import { Mic, MicOff } from "lucide-react";
 import type { AudioInputButtonProps } from "@/types/audio";
+import "@/styles/audio.css"
 
 export default function AudioInputButton({
   isListening,
@@ -9,11 +10,15 @@ export default function AudioInputButton({
     <button
       type="button"
       onClick={onClick}
-      aria-label={isListening ? "Stop Microphone" : "Start Microphone"}
+      aria-label={isListening ? "Stop microphone" : "Start microphone"}
       aria-pressed={isListening}
-      className="audio-input-button"
+      className={`audio-button ${isListening ? "is-listening" : ""}`}
     >
-      {isListening ? <MicOff /> : <Mic />}
+      <span className="audio-button-fill" />
+
+      <span className="audio-button-icon">
+        {isListening ? <MicOff /> : <Mic />}
+      </span>
     </button>
   );
 }

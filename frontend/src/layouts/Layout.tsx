@@ -12,17 +12,12 @@ export default function AssistantLayout({
 }: AssistantLayoutProps) {
   return (
     <main className="layout">
-      <section className="layout-visualizer">
+      <section className="layout-left">
         {left}
       </section>
 
-      <section className="layout-workspace">
-        {right ?? (
-          <div className="layout-placeholder">
-            <span>WORKSPACE</span>
-            <p>Your content will appear here.</p>
-          </div>
-        )}
+      <section className="layout-right">
+        {right}
       </section>
     </main>
   );

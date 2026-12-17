@@ -4,10 +4,8 @@ import { useVisualizerContext } from "./VisualizerProvider";
 import { useCircularVisualizer } from "@/hooks/useCircularVisualizer";
 
 import VisualizerCanvas from "@/components/visualizer/VisualizerCanvas";
-import AudioInputButton from "@/components/visualizer/AudioInputButton";
 
 import { fadeUp } from "@/animations/entrance";
-import "@/styles/visualizer.css"
 
 export default function Visualizer() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -38,12 +36,6 @@ export default function Visualizer() {
         canvasRef={canvasRef}
         state={state}
       />
-
-      <AudioInputButton
-        isListening={isListening}
-        onClick={toggleListening}
-      />
-
       {error && <p role="alert">{error}</p>}
     </main>
   );
