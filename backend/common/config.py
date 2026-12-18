@@ -106,6 +106,21 @@ class Settings:
         "RETRIEVAL_MAX_DISTANCE",
         0.6,
     )
+    ANSWER_CACHE_ENABLED: bool = _read_bool("ANSWER_CACHE_ENABLED", True)
+    ANSWER_CACHE_MAXSIZE: int = _read_int("ANSWER_CACHE_MAXSIZE", 128)
+    ANSWER_CACHE_TTL_SECONDS: int = _read_int("ANSWER_CACHE_TTL_SECONDS", 3600)
+    ANSWER_CACHE_MAX_ENTRY_BYTES: int = _read_int(
+        "ANSWER_CACHE_MAX_ENTRY_BYTES",
+        2_000_000,
+    )
+    ANSWER_CACHE_MAX_TOTAL_BYTES: int = _read_int(
+        "ANSWER_CACHE_MAX_TOTAL_BYTES",
+        64_000_000,
+    )
+    ANSWER_CACHE_INVALIDATE_TOKEN: str = os.getenv(
+        "ANSWER_CACHE_INVALIDATE_TOKEN",
+        "",
+    )
     CORS_ORIGINS: list[str] = field(
         default_factory=lambda: _read_list("CORS_ORIGINS", DEFAULT_CORS_ORIGINS)
     )
@@ -125,6 +140,14 @@ class Settings:
                 "RETRIEVAL_MAX_DISTANCE harus bernilai antara "
                 f"0 dan {MAX_RETRIEVAL_DISTANCE:g}."
             )
+        if self.ANSWER_CACHE_MAXSIZE < 0:
+            raise ValueError("ANSWER_CACHE_MAXSIZE tidak boleh negatif.")
+        if self.ANSWER_CACHE_TTL_SECONDS < 0:
+            raise ValueError("ANSWER_CACHE_TTL_SECONDS tidak boleh negatif.")
+        if self.ANSWER_CACHE_MAX_ENTRY_BYTES < 0:
+            raise ValueError("ANSWER_CACHE_MAX_ENTRY_BYTES tidak boleh negatif.")
+        if self.ANSWER_CACHE_MAX_TOTAL_BYTES < 0:
+            raise ValueError("ANSWER_CACHE_MAX_TOTAL_BYTES tidak boleh negatif.")
         if self.MAX_AUDIO_SIZE <= 0:
             raise ValueError("MAX_AUDIO_SIZE harus lebih besar dari nol.")
         if self.MAX_CHUNK_SIZE <= 0:

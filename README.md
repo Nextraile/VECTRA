@@ -104,12 +104,23 @@ healthcheck allows up to five minutes for that.
 docker compose -f docker/docker-compose.yml run --rm backend python -m ingestion.load_qa --csv data/qa.csv --reset
 ```
 
+After rebuilding/resetting QA data on a running API server, clear stale cached
+answers (or restart the backend):
+
+```bash
+curl -X POST http://localhost:8000/api/answer/cache/clear
+# If ANSWER_CACHE_INVALIDATE_TOKEN is set (required in production):
+# curl -X POST http://localhost:8000/api/answer/cache/clear -H "X-Cache-Invalidate-Token: <token>"
+```
+
 ### Endpoints
 
 - `GET /health`
-- `POST /api/stt` — multipart upload, returns `{language, text}`
-- `POST /api/answer` — `{question}` (or legacy `{text}`), returns
-  `{confidence, text_answer, duration, audio_base64}`
+- `POST /api/stt` - multipart upload, returns `{language, text}`
+- `POST /api/answer` - `{question}` (or legacy `{text}`), returns
+  `{confidence, text_answer, duration, audio_base64, cached}`
+- `POST /api/answer/cache/invalidate` - `{question}` (or legacy `{text}`), removes a cached answer (optional `X-Cache-Invalidate-Token`)
+- `POST /api/answer/cache/clear` - clears all cached answers (optional `X-Cache-Invalidate-Token`)
 
 See [`backend/docs/API.md`](backend/docs/API.md) for the full contract and
 configuration table.

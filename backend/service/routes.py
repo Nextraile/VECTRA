@@ -8,11 +8,12 @@ thread pools, formats retrieved context, and converts TTS audio to Base64.
 import base64
 import logging
 import os
+import secrets
 import tempfile
 from contextlib import suppress
 from typing import Annotated
 
-from fastapi import APIRouter, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, File, Header, HTTPException, Request, UploadFile
 from starlette.concurrency import run_in_threadpool
 
 from common.config import settings
@@ -21,6 +22,7 @@ from service.messages import UNSURE_NO_DOCUMENTS
 from service.schemas import (
     AnswerRequest,
     AnswerResponse,
+    CacheInvalidateResponse,
     Reference,
     STTResponse,
 )
@@ -154,62 +156,171 @@ async def generate_answer(
     retriever = request.app.state.retriever_service
     llm = request.app.state.llm_service
     tts = request.app.state.tts_service
+    answer_cache = getattr(request.app.state, "answer_cache", None)
+
+    owner_token = object()  # sentinel: this request owns no inflight slot
+    if answer_cache is not None:
+        cached, owner_token = answer_cache.begin(payload.question)
+        if cached is not None:
+            return cached.model_copy(update={"cached": True})
+        if owner_token is None:
+            waited = await answer_cache.wait(payload.question)
+            if waited is not None:
+                return waited.model_copy(update={"cached": True})
+            cached, owner_token = answer_cache.begin(payload.question)
+            if cached is not None:
+                return cached.model_copy(update={"cached": True})
+            # Fail open: generate without claiming the inflight slot so we do
+            # not release (or block) the real owner's slot.
 
     try:
-        results = await run_in_threadpool(
-            retriever.search,
-            payload.question,
-        )
-
-    except Exception as exc:
-        logger.exception("Document retrieval failed")
-        raise HTTPException(
-            status_code=500,
-            detail="Pengambilan dokumen gagal.",
-        ) from exc
-
-    if not results:
-        assistant_response = AssistantResponse(
-            confidence="unsure",
-            text_answer=UNSURE_NO_DOCUMENTS,
-            text_tts=UNSURE_NO_DOCUMENTS,
-        )
-    else:
-        context = format_context(results)
-
         try:
-            assistant_response = await run_in_threadpool(
-                llm.generate_answer,
+            results = await run_in_threadpool(
+                retriever.search,
                 payload.question,
-                context,
             )
 
         except Exception as exc:
-            logger.exception("Answer generation failed")
+            logger.exception("Document retrieval failed")
             raise HTTPException(
                 status_code=500,
-                detail="Pembuatan jawaban gagal.",
+                detail="Pengambilan dokumen gagal.",
             ) from exc
 
-    try:
-        # Synthesize the answer to audio.
-        audio_bytes, duration = await run_in_threadpool(
-            tts.synthesize,
-            assistant_response.text_tts,
+        if not results:
+            assistant_response = AssistantResponse(
+                confidence="unsure",
+                text_answer=UNSURE_NO_DOCUMENTS,
+                text_tts=UNSURE_NO_DOCUMENTS,
+            )
+        else:
+            context = format_context(results)
+
+            try:
+                assistant_response = await run_in_threadpool(
+                    llm.generate_answer,
+                    payload.question,
+                    context,
+                )
+
+            except Exception as exc:
+                logger.exception("Answer generation failed")
+                raise HTTPException(
+                    status_code=500,
+                    detail="Pembuatan jawaban gagal.",
+                ) from exc
+
+        try:
+            # Synthesize the answer to audio.
+            audio_bytes, duration = await run_in_threadpool(
+                tts.synthesize,
+                assistant_response.text_tts,
+            )
+            audio_base64 = base64.b64encode(audio_bytes).decode("utf-8")
+
+        except Exception:
+            # Preserve the text answer even if speech synthesis fails; the client
+            # can still display the response.
+            logger.exception("TTS synthesis failed; returning text-only answer")
+            duration = 0.0
+            audio_base64 = ""
+
+        response = AnswerResponse(
+            confidence=assistant_response.confidence,
+            text_answer=assistant_response.text_answer,
+            duration=duration,
+            audio_base64=audio_base64,
+            references=build_references(results),
+            cached=False,
         )
-        audio_base64 = base64.b64encode(audio_bytes).decode("utf-8")
 
-    except Exception:
-        # Preserve the text answer even if speech synthesis fails; the client
-        # can still display the response.
-        logger.exception("TTS synthesis failed; returning text-only answer")
-        duration = 0.0
-        audio_base64 = ""
+        if answer_cache is not None:
+            answer_cache.set(payload.question, response, owner_token=owner_token)
 
-    return AnswerResponse(
-        confidence=assistant_response.confidence,
-        text_answer=assistant_response.text_answer,
-        duration=duration,
-        audio_base64=audio_base64,
-        references=build_references(results),
+        return response
+    finally:
+        if answer_cache is not None and owner_token is not None:
+            answer_cache.finish(payload.question, owner_token=owner_token)
+
+
+def _require_cache_invalidate_token(
+    provided: str | None,
+) -> None:
+    """
+    Enforce the configured cache invalidation token when one is set.
+    """
+    expected = settings.ANSWER_CACHE_INVALIDATE_TOKEN
+    if not expected:
+        if settings.ENVIRONMENT.strip().lower() in {"production", "prod"}:
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    "Endpoint cache management dinonaktifkan di production. "
+                    "Set ANSWER_CACHE_INVALIDATE_TOKEN."
+                ),
+            )
+        return
+
+    if provided is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Token invalidasi cache tidak valid.",
+        )
+
+    try:
+        matches = secrets.compare_digest(
+            provided.encode("utf-8"),
+            expected.encode("utf-8"),
+        )
+    except UnicodeEncodeError:
+        matches = False
+
+    if not matches:
+        raise HTTPException(
+            status_code=401,
+            detail="Token invalidasi cache tidak valid.",
+        )
+
+
+@router.post(
+    "/api/answer/cache/invalidate",
+    response_model=CacheInvalidateResponse,
+)
+async def invalidate_answer_cache(
+    payload: AnswerRequest,
+    request: Request,
+    x_cache_invalidate_token: Annotated[str | None, Header()] = None,
+):
+    """
+    Remove a cached answer for a question so the next request is regenerated.
+    """
+    _require_cache_invalidate_token(x_cache_invalidate_token)
+    answer_cache = getattr(request.app.state, "answer_cache", None)
+
+    if answer_cache is None:
+        return CacheInvalidateResponse(deleted=False)
+
+    return CacheInvalidateResponse(
+        deleted=answer_cache.delete(payload.question)
     )
+
+
+@router.post(
+    "/api/answer/cache/clear",
+    response_model=CacheInvalidateResponse,
+)
+async def clear_answer_cache(
+    request: Request,
+    x_cache_invalidate_token: Annotated[str | None, Header()] = None,
+):
+    """
+    Remove all cached answers (use after knowledge-base rebuild/reset).
+    """
+    _require_cache_invalidate_token(x_cache_invalidate_token)
+    answer_cache = getattr(request.app.state, "answer_cache", None)
+
+    if answer_cache is None:
+        return CacheInvalidateResponse(deleted=False)
+
+    answer_cache.clear()
+    return CacheInvalidateResponse(deleted=True)

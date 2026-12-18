@@ -61,3 +61,18 @@ def test_cors_origins_can_be_overridden():
     )
 
     assert settings.CORS_ORIGINS == ["http://localhost:5173"]
+
+
+@pytest.mark.parametrize(
+    ("field_name", "value"),
+    [
+        ("ANSWER_CACHE_MAXSIZE", -1),
+        ("ANSWER_CACHE_TTL_SECONDS", -1),
+    ],
+)
+def test_validate_rejects_negative_cache_settings(field_name, value):
+    """
+    Reject negative cache size/TTL values.
+    """
+    with pytest.raises(ValueError, match=field_name):
+        Settings(GEMINI_API_KEY="test-key", **{field_name: value}).validate()
