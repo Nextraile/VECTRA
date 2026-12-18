@@ -7,16 +7,37 @@ gsap.registerPlugin(useGSAP, ScrambleTextPlugin);
 
 interface ResponseOverlayProps {
   text: string;
+  pending?: boolean;
 }
 
 export default function ResponseOverlay({
   text,
+  pending = false,
 }: ResponseOverlayProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLParagraphElement>(null);
 
   useGSAP(() => {
-    if (!text || !textRef.current) return;
+    if (!textRef.current) return;
+
+    if (pending) {
+      // Waiting for the answer: keep the placeholder breathing.
+      gsap.fromTo(
+        textRef.current,
+        { opacity: 0.35 },
+        {
+          opacity: 1,
+          duration: 0.8,
+          ease: "sine.inOut",
+          repeat: -1,
+          yoyo: true,
+        }
+      );
+
+      return;
+    }
+
+    if (!text) return;
 
     gsap.fromTo(
       containerRef.current,
@@ -35,7 +56,7 @@ export default function ResponseOverlay({
     });
   }, {
     scope: containerRef,
-    dependencies: [text],
+    dependencies: [text, pending],
     revertOnUpdate: true,
   });
 

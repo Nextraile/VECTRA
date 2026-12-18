@@ -2,6 +2,13 @@ import type { VisualizerState } from "./visualizer";
 
 export type Theme = "light" | "dark";
 
+export type DebugPagePhase = "input" | "loading" | "response";
+
+export interface PhaseDebugProps {
+  phase: DebugPagePhase;
+  onPhaseChange: (phase: DebugPagePhase) => void;
+}
+
 export interface VisualizerDebugProps {
   state: VisualizerState;
   onStateChange: (state: VisualizerState) => void;
@@ -18,6 +25,7 @@ export interface ThemeDebugProps {
 
 export interface DebugContext {
   visualizer: VisualizerDebugProps;
+  phase: PhaseDebugProps;
   theme: ThemeDebugProps;
 }
 

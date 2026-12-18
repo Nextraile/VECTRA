@@ -1,0 +1,166 @@
+.fluid-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(135deg, var(--fb-base-from), var(--fb-base-to));
+  filter: saturate(var(--fb-saturation)) brightness(var(--fb-brightness));
+}
+
+.fluid-bg__blurs {
+  position: absolute;
+  inset: -10%;
+  opacity: var(--fb-opacity);
+}
+
+.fluid-bg__blob {
+  position: absolute;
+  left: var(--fb-x);
+  top: var(--fb-y);
+  translate: -50% -50%;
+  width: calc(var(--fb-size) * var(--fb-scale));
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 50% 50%,
+    var(--fb-color) 0%,
+    color-mix(in oklab, var(--fb-color) 55%, transparent) 38%,
+    transparent 70%
+  );
+  /* blur per blob so the drift is a pure compositor transform */
+  filter: blur(var(--fb-blur));
+  animation: var(--fb-drift) var(--fb-speed) ease-in-out infinite alternate;
+  animation-delay: var(--fb-delay);
+  will-change: transform;
+}
+
+/* Per-blob wiring: geometry vars come from the container, drift is unique. */
+.fluid-bg__blob:nth-child(1) {
+  --fb-color: var(--fb-1-color);
+  --fb-x: var(--fb-1-x);
+  --fb-y: var(--fb-1-y);
+  --fb-size: var(--fb-1-size);
+  --fb-drift: fluid-drift-1;
+  --fb-delay: 0s;
+}
+
+.fluid-bg__blob:nth-child(2) {
+  --fb-color: var(--fb-2-color);
+  --fb-x: var(--fb-2-x);
+  --fb-y: var(--fb-2-y);
+  --fb-size: var(--fb-2-size);
+  --fb-drift: fluid-drift-2;
+  --fb-delay: -4s;
+}
+
+.fluid-bg__blob:nth-child(3) {
+  --fb-color: var(--fb-3-color);
+  --fb-x: var(--fb-3-x);
+  --fb-y: var(--fb-3-y);
+  --fb-size: var(--fb-3-size);
+  --fb-drift: fluid-drift-3;
+  --fb-delay: -9s;
+}
+
+.fluid-bg__blob:nth-child(4) {
+  --fb-color: var(--fb-4-color);
+  --fb-x: var(--fb-4-x);
+  --fb-y: var(--fb-4-y);
+  --fb-size: var(--fb-4-size);
+  --fb-drift: fluid-drift-4;
+  --fb-delay: -14s;
+}
+
+.fluid-bg__blob:nth-child(5) {
+  --fb-color: var(--fb-5-color);
+  --fb-x: var(--fb-5-x);
+  --fb-y: var(--fb-5-y);
+  --fb-size: var(--fb-5-size);
+  --fb-drift: fluid-drift-5;
+  --fb-delay: -6s;
+}
+
+@keyframes fluid-drift-1 {
+  0% {
+    transform: translate3d(-8%, -6%, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(6%, 5%, 0) scale(1.12);
+  }
+  100% {
+    transform: translate3d(-2%, 9%, 0) scale(0.94);
+  }
+}
+
+@keyframes fluid-drift-2 {
+  0% {
+    transform: translate3d(7%, 4%, 0) scale(1.06);
+  }
+  50% {
+    transform: translate3d(-6%, -7%, 0) scale(0.92);
+  }
+  100% {
+    transform: translate3d(3%, 8%, 0) scale(1.1);
+  }
+}
+
+@keyframes fluid-drift-3 {
+  0% {
+    transform: translate3d(-5%, 8%, 0) scale(0.96);
+  }
+  50% {
+    transform: translate3d(8%, -4%, 0) scale(1.14);
+  }
+  100% {
+    transform: translate3d(-7%, -2%, 0) scale(1);
+  }
+}
+
+@keyframes fluid-drift-4 {
+  0% {
+    transform: translate3d(6%, -8%, 0) scale(1.08);
+  }
+  50% {
+    transform: translate3d(-8%, 6%, 0) scale(0.9);
+  }
+  100% {
+    transform: translate3d(4%, 3%, 0) scale(1.04);
+  }
+}
+
+@keyframes fluid-drift-5 {
+  0% {
+    transform: translate3d(-3%, -4%, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(5%, 6%, 0) scale(1.16);
+  }
+  100% {
+    transform: translate3d(-6%, 2%, 0) scale(0.9);
+  }
+}
+
+.fluid-bg__vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at 50% 45%,
+    transparent 42%,
+    rgba(12, 18, 46, var(--fb-vignette)) 100%
+  );
+}
+
+.fluid-bg__grain {
+  position: absolute;
+  inset: 0;
+  opacity: var(--fb-grain);
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fluid-bg__blob {
+    animation: none;
+  }
+}

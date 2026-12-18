@@ -1,12 +1,13 @@
 import { RefObject } from "react";
 
 export type VisualizerState =
-  | { status: "idle" }
-  | { status: "loading" }
+  | { status: "idle"; label?: string }
+  | { status: "loading"; label?: string }
   | {
     status: "playing";
     source: "user" | "model";
-    simulated?: boolean
+    simulated?: boolean;
+    label?: string;
   };
 
 export interface VisualizerProps {

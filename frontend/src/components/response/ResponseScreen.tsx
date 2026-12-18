@@ -1,9 +1,19 @@
+import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
+import { gsap } from "gsap";
+import { useGSAP } from "@gsap/react";
+
 import Visualizer from "@/features/visualizer/Visualizer";
 import ResponseOverlay from "@/components/response/ResponseOverlay";
-import MatrixRain from "@/animations/matrix";
+import ReferenceModal from "@/components/response/ReferenceModal";
+import { useVisualizerContext } from "@/features/visualizer/VisualizerProvider";
 import type { Reference } from "@/types/api";
+import { contentVariants } from "@/animations/panel";
+
+gsap.registerPlugin(useGSAP);
 
 interface ResponseScreenProps {
+  thinking?: boolean;
   response: string;
   references?: Reference[];
   audioBase64?: string;
@@ -12,52 +22,132 @@ interface ResponseScreenProps {
 }
 
 export default function ResponseScreen({
+  thinking = false,
   response,
   references = [],
   audioBase64 = "",
   onTryAgain,
   onFinish,
 }: ResponseScreenProps) {
+  const { setState, analyserRef } = useVisualizerContext();
+
+  const [referencesOpen, setReferencesOpen] = useState(false);
+
+  // Play the synthesized answer and feed it to the circular visualizer.
+  useEffect(() => {
+    if (thinking) return;
+
+    if (!audioBase64) {
+      setState({ status: "idle" });
+      return;
+    }
+
+    let cancelled = false;
+    let context: AudioContext | null = null;
+    let source: AudioBufferSourceNode | null = null;
+    let analyser: AnalyserNode | null = null;
+
+    const startPlayback = async () => {
+      try {
+        const bytes = Uint8Array.from(atob(audioBase64), (char) =>
+          char.charCodeAt(0)
+        );
+
+        context = new AudioContext();
+
+        const buffer = await context.decodeAudioData(bytes.buffer);
+
+        if (cancelled) {
+          void context.close().catch(() => undefined);
+          return;
+        }
+
+        analyser = context.createAnalyser();
+
+        analyser.fftSize = 1024;
+        analyser.smoothingTimeConstant = 0.8;
+
+        source = context.createBufferSource();
+        source.buffer = buffer;
+        source.connect(analyser);
+        analyser.connect(context.destination);
+
+        source.onended = () => {
+          if (!cancelled) setState({ status: "idle" });
+        };
+
+        analyserRef.current = analyser;
+
+        await context.resume();
+
+        if (cancelled) return;
+
+        setState({ status: "playing", source: "model" });
+        source.start();
+      } catch (error) {
+        console.error("Answer audio playback failed:", error);
+
+        if (!cancelled) setState({ status: "idle" });
+      }
+    };
+
+    void startPlayback();
+
+    return () => {
+      cancelled = true;
+
+      try {
+        source?.stop();
+      } catch {
+        // already stopped
+      }
+
+      source?.disconnect();
+
+      if (analyserRef.current === analyser) analyserRef.current = null;
+
+      void context?.close().catch(() => undefined);
+    };
+  }, [thinking, audioBase64, analyserRef, setState]);
+
   return (
     <main className="response-screen">
-      <MatrixRain columns={35} className="response-screen__matrix" />
-
       <div className="response-screen__content">
-        <div className="response-screen__visualizer">
+        <motion.div
+          layoutId="visualizer"
+          className="response-screen__visualizer"
+          transition={{ type: "spring", stiffness: 180, damping: 26, mass: 0.8 }}
+        >
           <Visualizer />
+        </motion.div>
 
-          <div className="response-screen__response">
-            <ResponseOverlay text={response} />
+        <motion.div
+          className="response-screen__response"
+          variants={contentVariants}
+        >
+          {!thinking && references.length > 0 && (
+            <div className="response-references">
+              <p className="response-references__summary">
+                Answer based on{" "}
+                <button
+                  type="button"
+                  className="response-references__toggle"
+                  aria-expanded={referencesOpen}
+                  onClick={() => setReferencesOpen((open) => !open)}
+                >
+                  {references.length} data
+                </button>
+              </p>
+            </div>
+          )}
 
-            {audioBase64 && (
-              <audio
-                className="response-screen__audio"
-                controls
-                autoPlay
-                src={`data:audio/wav;base64,${audioBase64}`}
-              />
-            )}
+          <ResponseOverlay
+            text={thinking ? "...." : response}
+            pending={thinking}
+          />
 
-            {references.length > 0 && (
-              <div className="response-screen__references">
-                <span className="response-screen__references-label">
-                  REFERENCES
-                </span>
-                <ul>
-                  {references.map((reference, index) => (
-                    <li key={`${reference.source}-${index}`}>
-                      <span className="response-screen__reference-question">
-                        {reference.question}
-                      </span>
-                      <span className="response-screen__reference-source">
-                        {reference.source}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
 
+          {!thinking && (
             <div className="response-screen__actions">
               <button
                 type="button"
@@ -75,9 +165,16 @@ export default function ResponseScreen({
                 Finish
               </button>
             </div>
-          </div>
-        </div>
+          )}
+        </motion.div>
       </div>
+
+      {!thinking && referencesOpen && (
+        <ReferenceModal
+          references={references}
+          onClose={() => setReferencesOpen(false)}
+        />
+      )}
     </main>
   );
 }
