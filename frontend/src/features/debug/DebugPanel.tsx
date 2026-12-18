@@ -6,6 +6,7 @@ import { PixelReveal } from "@/animations/reveal";
 import { useVisualizerContext } from "@/features/visualizer/VisualizerProvider";
 import VisualizerDebug from "@/components/debug/VisualizerDebug";
 import ThemeDebug from "@/components/debug/ThemeDebug";
+import PhaseDebug from "@/components/debug/PhaseDebug";
 import "@/styles/debug-panel.css";
 
 export function DebugPanel() {
@@ -79,6 +80,10 @@ export function DebugPanel() {
                     startListening={startListening}
                     stopListening={stopListening}
                   />
+                )}
+
+                {selectedModule?.id === "phase" && (
+                  <PhaseDebug />
                 )}
 
                 {selectedModule?.id === "theme" && (

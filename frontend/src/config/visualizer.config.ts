@@ -3,15 +3,14 @@ import type { VisualizerState } from "@/types/visualizer";
 export const visualizerStatus = (state: VisualizerState): string => {
   switch (state.status) {
     case "idle":
-      return "Ready";
+      return state.label ?? "AI Assistant";
 
     case "loading":
-      return "Thinking...";
+      return state.label ?? "Thinking...";
 
     case "playing":
-      return state.source === "user"
-        ? "Listening..."
-        : "Speaking...";
+      return state.label
+        ?? (state.source === "user" ? "Listening..." : "Speaking...");
   }
 };
 

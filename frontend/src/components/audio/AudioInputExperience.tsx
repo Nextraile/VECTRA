@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, forwardRef, useImperativeHandle } from "react";
 import { Mic, Square, Send, RotateCcw } from "lucide-react";
 import { gsap } from "gsap";
+import { useVisualizerContext } from "@/features/visualizer/VisualizerProvider";
 import { useGSAP } from "@gsap/react";
 
 import "@/styles/audio.css";
@@ -18,15 +19,7 @@ export interface AudioInputExperienceHandle {
   startListening: () => Promise<void>;
 }
 
-interface AudioInputExperienceProps {
-  onTranscribe: (audio: Blob) => Promise<string>;
-  onSend: (query: string) => Promise<void>;
-  onListeningChange: (isListening: boolean) => void;
-  onReset: () => void;
-  autoStartListening?: boolean;
-}
-
-type ExperiencePhase =
+export type AudioExperiencePhase =
   | "idle"
   | "listening"
   | "transcribing"
@@ -34,11 +27,21 @@ type ExperiencePhase =
   | "sending"
   | "sent";
 
-// type ExperiencePhase = "idle" | "listening" | "review" | "sent";
-
-// const MOCK_TRANSCRIPT = "Can you help me find books about artificial intelligence and machine learning?";
+interface AudioInputExperienceProps {
+  onTranscribe: (audio: Blob) => Promise<string>;
+  onSend: (query: string) => Promise<void>;
+  onPhaseChange: (phase: AudioExperiencePhase) => void;
+  onReset: () => void;
+  autoStartListening?: boolean;
+}
 
 const BAR_COUNT = 64;
+
+// Voice activity detection: stop recording once speech has been heard and
+// the microphone has stayed quiet for a while.
+const VAD_SPEECH_THRESHOLD = 0.02;
+const VAD_SILENCE_MS = 1500;
+const VAD_MIN_SPEECH_MS = 250;
 
 const AudioInputExperience = forwardRef<
   AudioInputExperienceHandle,
@@ -47,7 +50,7 @@ const AudioInputExperience = forwardRef<
   const {
     onTranscribe,
     onSend,
-    onListeningChange,
+    onPhaseChange,
     onReset,
   } = props;
   // const containerRef = useRef<HTMLDivElement>(null);
@@ -61,9 +64,11 @@ const AudioInputExperience = forwardRef<
 
   // const initializedRef = useRef(false);
 
-  // const [phase, setPhase] = useState<ExperiencePhase>("idle");
+  // const [phase, setPhase] = useState<AudioExperiencePhase>("idle");
   // const [transcript, setTranscript] = useState("");
   // const [error, setError] = useState("");
+
+  const { analyserRef } = useVisualizerContext();
 
   const containerRef = useRef<HTMLDivElement>(null);
   const idleRef = useRef<HTMLDivElement>(null);
@@ -78,9 +83,9 @@ const AudioInputExperience = forwardRef<
   const startingRef = useRef(false);
 
   const initializedRef = useRef(false);
-  const previousPhaseRef = useRef<ExperiencePhase>("idle");
+  const previousPhaseRef = useRef<AudioExperiencePhase>("idle");
 
-  const [phase, setPhase] = useState<ExperiencePhase>("idle");
+  const [phase, setPhase] = useState<AudioExperiencePhase>("idle");
   const [transcript, setTranscript] = useState("");
   const [error, setError] = useState("");
 
@@ -135,7 +140,7 @@ const AudioInputExperience = forwardRef<
       recorder.start();
 
       setPhase("listening");
-      onListeningChange(true);
+      onPhaseChange("listening");
     } catch (error) {
       console.error("Microphone access failed:", error);
       stopMicrophone();
@@ -181,7 +186,7 @@ const AudioInputExperience = forwardRef<
 
     setError("");
     setPhase("transcribing");
-    onListeningChange(false);
+    onPhaseChange("transcribing");
     try {
       const audioBlob = await new Promise<Blob>((resolve, reject) => {
         recorder.addEventListener(
@@ -216,6 +221,7 @@ const AudioInputExperience = forwardRef<
 
       setTranscript(result);
       setPhase("review");
+      onPhaseChange("review");
     } catch (error) {
       stopMicrophone();
       recorderRef.current = null;
@@ -226,6 +232,7 @@ const AudioInputExperience = forwardRef<
           : "Unable to transcribe your audio. Please try again."
       );
       setPhase("idle");
+      onPhaseChange("idle");
     }
   };
 
@@ -248,6 +255,7 @@ const AudioInputExperience = forwardRef<
 
     setError("");
     setPhase("sending");
+    onPhaseChange("sending");
 
     try {
       await onSend(transcript.trim());
@@ -259,6 +267,7 @@ const AudioInputExperience = forwardRef<
           : "Unable to process your request. Please try again."
       );
       setPhase("review");
+      onPhaseChange("review");
     }
   };
 
@@ -267,6 +276,7 @@ const AudioInputExperience = forwardRef<
     setTranscript("");
     setError("");
     setPhase("idle");
+    onPhaseChange("idle");
     onReset();
   };
 
@@ -361,13 +371,51 @@ const AudioInputExperience = forwardRef<
     const source = audioContext.createMediaStreamSource(stream);
     source.connect(analyser);
 
+    // Let the circular visualizer react to the live microphone too.
+    analyserRef.current = analyser;
+
     const frequencyData = new Uint8Array(analyser.frequencyBinCount);
+    const timeData = new Uint8Array(analyser.fftSize);
 
     let animationFrame = 0;
     let cancelled = false;
+    let speechStartedAt = 0;
+    let silenceStartedAt = 0;
+    let stopped = false;
+
+    // Simple energy-based VAD: once speech has been heard, end the
+    // recording after a short stretch of silence.
+    const detectVoiceActivity = (now: number) => {
+      analyser.getByteTimeDomainData(timeData);
+
+      let sum = 0;
+
+      for (let i = 0; i < timeData.length; i++) {
+        const sample = (timeData[i] - 128) / 128;
+        sum += sample * sample;
+      }
+
+      const rms = Math.sqrt(sum / timeData.length);
+
+      if (rms >= VAD_SPEECH_THRESHOLD) {
+        if (!speechStartedAt) speechStartedAt = now;
+        silenceStartedAt = 0;
+        return;
+      }
+
+      if (!speechStartedAt || now - speechStartedAt < VAD_MIN_SPEECH_MS) return;
+
+      if (!silenceStartedAt) silenceStartedAt = now;
+
+      if (!stopped && now - silenceStartedAt >= VAD_SILENCE_MS) {
+        stopped = true;
+        void handleStop();
+      }
+    };
 
     const updateBars = () => {
       analyser.getByteFrequencyData(frequencyData);
+      detectVoiceActivity(performance.now());
 
       const binCount = frequencyData.length;
 
@@ -407,9 +455,12 @@ const AudioInputExperience = forwardRef<
       cancelAnimationFrame(animationFrame);
       source.disconnect();
       analyser.disconnect();
+
+      if (analyserRef.current === analyser) analyserRef.current = null;
+
       void audioContext.close();
     };
-  }, [phase]);
+  }, [phase, analyserRef]);
 
   // Clean up microphone and recorder on unmount.
   useEffect(() => {
@@ -664,14 +715,10 @@ const AudioInputExperience = forwardRef<
         <button
           type="button"
           onClick={handleStart}
-          aria-label="Start microphone"
-          className="audio-button"
+          className="audio-cta"
         >
-          <span className="audio-button-fill" />
-
-          <span className="audio-button-icon">
-            <Mic size={23} />
-          </span>
+          <span>Ask AI Assistant</span>
+          <Mic size={16} aria-hidden="true" />
         </button>
 
         {error && (

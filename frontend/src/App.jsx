@@ -2,9 +2,15 @@ import Main from "@/pages/Main";
 import { VisualizerProvider } from "@/features/visualizer/VisualizerProvider";
 
 import { DEBUG_MODE } from "@/config/debug.config";
+import BackgroundLab from "@/pages/BackgroundLab";
+import BackgroundLabGL from "@/pages/BackgroundLabGL";
 import { DebugPanel } from "@/features/debug/DebugPanel";
 
 function App() {
+  const lab = new URLSearchParams(window.location.search).get("lab");
+  if (lab === "bg") return <BackgroundLab />;
+  if (lab === "gl") return <BackgroundLabGL />;
+
   return (
     <VisualizerProvider>
       <Main />

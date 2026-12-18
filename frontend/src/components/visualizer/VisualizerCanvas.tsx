@@ -9,7 +9,7 @@ export default function VisualizerCanvas({
   const statusText = visualizerStatus(state)
 
   return (
-    <div className="relative aspect-square w-[min(90vw,700px)]">
+    <div className="relative aspect-square w-full">
       <canvas
         ref={canvasRef}
         className="absolute inset-0 h-full w-full"

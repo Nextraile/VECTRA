@@ -35,6 +35,11 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
+
+  /* Hidden by default so the idle layer stays interactive before GSAP runs
+     (and if React StrictMode reverts the initial inline styles). */
+  opacity: 0;
+  visibility: hidden;
 }
 
 .audio-experience__idle h1 {
@@ -49,6 +54,35 @@
 
 .audio-experience__idle .audio-button {
   margin-top: 0.5rem;
+}
+
+.audio-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.5rem;
+  padding: 0.85rem 1.6rem;
+
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--on-primary);
+
+  background: var(--primary);
+  border: 1px solid var(--primary);
+  border-radius: 999px;
+  cursor: pointer;
+  transition:
+    transform 0.2s ease,
+    opacity 0.25s ease;
+}
+
+.audio-cta:hover {
+  opacity: 0.85;
+}
+
+.audio-cta:active {
+  transform: scale(0.97);
 }
 
 .audio-button {

@@ -5,6 +5,12 @@ import { waveConfig } from "@/config/wave.config";
 
 import type { VisualizerProps } from "@/types/visualizer";
 
+// Boost quiet speech so the ring visibly reacts to TTS and microphone input.
+const AUDIO_GAIN = 1.5;
+
+// Time constant for following the loudness of the live audio.
+const ENVELOPE_MS = 90;
+
 export function useCircularVisualizer({
   canvasRef,
   analyserRef,
@@ -32,6 +38,7 @@ export function useCircularVisualizer({
     let rotation = 0;
     let rafId = 0;
     let previousTime = 0;
+    let audioLevel = 0;
 
     const draw = (time: number) => {
       rafId = requestAnimationFrame(draw);
@@ -81,6 +88,36 @@ export function useCircularVisualizer({
       // rotation value
       rotation = (rotation + deltaTime * 0.0002) % (Math.PI * 2); // slow: 0.00006 average:0.0002
 
+      // Read the live audio once per frame and follow its loudness. A raw
+      // waveform changes every frame, so the ring is driven by the waveform
+      // shape scaled by a smoothed loudness envelope.
+      const audioDriven =
+        state.status === "playing" && analyser !== null && data.length > 0;
+
+      let framePeak = 0;
+
+      if (audioDriven) {
+        analyser.getByteTimeDomainData(data);
+
+        let sumSquares = 0;
+        let maxAbs = 0;
+
+        for (let k = 0; k < data.length; k++) {
+          const deviation = Math.abs(data[k] - 128);
+
+          sumSquares += deviation * deviation;
+          if (deviation > maxAbs) maxAbs = deviation;
+        }
+
+        const rms = Math.sqrt(sumSquares / data.length) / 128;
+        const envelopeSmoothing = 1 - Math.exp(-deltaTime / ENVELOPE_MS);
+
+        audioLevel += (rms - audioLevel) * envelopeSmoothing;
+        framePeak = maxAbs / 128;
+      } else {
+        audioLevel = 0;
+      }
+
       for (let i = 0; i < sampleCount; i++) {
         const angle = (i / sampleCount) * Math.PI * 2;
         let target = 0;
@@ -102,13 +139,7 @@ export function useCircularVisualizer({
         }
 
         if (state.status === "playing") {
-          // the loop below only processes the samples.
-          if (analyser && data.length > 0) {
-            // read audio data once per frame.
-            if (i === 0) {
-              analyser.getByteTimeDomainData(data);
-            }
-
+          if (audioDriven) {
             const index = Math.floor(
               (i / sampleCount) * data.length
             );
@@ -124,7 +155,16 @@ export function useCircularVisualizer({
             }
 
             const average = total / (windowSize * 2 + 1);
-            target = (average - 128) / 128;
+
+            // Normalise the waveform to its own peak so the shape survives
+            // the per-frame smoothing, then scale by loudness.
+            const shape = framePeak > 0.02
+              ? ((average - 128) / 128) / framePeak
+              : 0;
+
+            const level = shape * audioLevel * AUDIO_GAIN;
+
+            target = Math.max(-1, Math.min(1, level));
           } else if (state.simulated) {
             // simulated audio output for dev testing.
             const speech =
@@ -152,9 +192,13 @@ export function useCircularVisualizer({
           }
         }
 
-        // smoothly move toward the new state's waveform.
-        smoothedData[i] +=
-          (target - smoothedData[i]) * smoothing;
+        // Real audio needs to move faster than the ambient states, otherwise
+        // the per-frame waveform averages itself out.
+        const step = audioDriven
+          ? Math.max(smoothing, 0.35)
+          : smoothing;
+
+        smoothedData[i] += (target - smoothedData[i]) * step;
       }
 
       for (const config of waveConfig) {
