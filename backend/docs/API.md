@@ -271,10 +271,10 @@ collection, so it is not part of `pytest`.
 
 ## Docker
 
-From `backend/`:
+From the repository root:
 
 ```bash
-docker compose -f docker/docker-compose.yml up --build
+docker compose up --build
 ```
 
 Before the first run, create `backend/.env` (or `backend/.env.example` copy)
@@ -301,7 +301,7 @@ or raise the timeout to exceed expected first-start downloads.
 To load QA data inside the container:
 
 ```bash
-docker compose -f docker/docker-compose.yml run --rm backend python -m ingestion.load_qa --csv data/qa.csv --reset
+docker compose run --rm backend python -m ingestion.load_qa --csv data/qa.csv --reset
 ```
 
 ## TypeScript Types
