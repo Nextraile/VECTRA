@@ -9,6 +9,9 @@ import AudioInputExperience, {
 } from "@/components/audio/AudioInputExperience";
 import ResponseScreen from "@/components/response/ResponseScreen";
 import { getAnswer, transcribeAudio } from "@/network/api";
+import { useRangeSocket } from "@/hooks/useRangeSocket";
+import { useIdleVoice } from "@/hooks/useIdleVoice";
+import { RANGE_SOCKET_URL } from "@/config/env";
 import { onDebugPhase } from "@/features/debug/debugPhase";
 import { contentVariants, panelVariants } from "@/animations/panel";
 import { FluidBackgroundGL, GL_PRESETS } from "@/components/background/FluidBackgroundGL";
@@ -47,6 +50,12 @@ export default function Main() {
   const shouldListenRef = useRef(false);
 
   const audioExperienceRef = useRef<AudioInputExperienceHandle>(null);
+
+  // Latest input phase, so the sensor callback can check "idle" without
+  // re-subscribing or re-rendering.
+  const inputPhaseRef = useRef<AudioExperiencePhase>("idle");
+
+  const playIdleVoice = useIdleVoice();
 
   // // Called when transcription is complete.
   // const handleTranscription = async (audio: Blob) => {
@@ -125,6 +134,8 @@ export default function Main() {
 
   // Keep the circular visualizer's label in step with the input phase.
   const handlePhaseChange = (phase: AudioExperiencePhase) => {
+    inputPhaseRef.current = phase;
+
     switch (phase) {
       case "listening":
         setState({ status: "playing", source: "user" });
@@ -227,6 +238,20 @@ export default function Main() {
 
     return () => window.clearTimeout(timer);
   }, [pagePhase, experienceKey]);
+
+  // A new experienceKey remounts AudioInputExperience at its internal "idle"
+  // phase, but it never reports that, so the ref has to follow the remount.
+  useEffect(() => {
+    inputPhaseRef.current = "idle";
+  }, [experienceKey]);
+
+  // Play a random idle prompt when someone steps in front of the sensor, but
+  // only on the untouched main screen: input phase, nothing recording.
+  useRangeSocket(RANGE_SOCKET_URL, () => {
+    if (pagePhase !== "input" || inputPhaseRef.current !== "idle") return;
+
+    void playIdleVoice();
+  });
 
   const showResponse = pagePhase !== "input";
 

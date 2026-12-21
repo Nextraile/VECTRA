@@ -1,6 +1,8 @@
 import {
   createContext,
+  Dispatch,
   RefObject,
+  SetStateAction,
   useCallback,
   useContext,
   useRef,
@@ -12,7 +14,7 @@ import type { VisualizerState } from "@/types/visualizer";
 
 interface VisualizerContextValue {
   state: VisualizerState;
-  setState: (state: VisualizerState) => void;
+  setState: Dispatch<SetStateAction<VisualizerState>>;
   isListening: boolean;
   error: string | null;
   startListening: () => Promise<void>;
