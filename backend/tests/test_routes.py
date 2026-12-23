@@ -521,6 +521,252 @@ def test_answer_handles_retriever_failure():
     mock_tts.synthesize.assert_not_called()
 
 
+def test_answer_uses_cache_for_identical_question():
+    """
+    Serve the second identical request from cache without rerunning the pipeline.
+    """
+    fake_retriever = MagicMock()
+    fake_retriever.search.return_value = [
+        {
+            "document": "Where is the podcast room?",
+            "metadata": {"answer": "The podcast room is on Floor 1."},
+            "distance": 0.2,
+        }
+    ]
+
+    fake_llm = MagicMock()
+    fake_llm.generate_answer.return_value = AssistantResponse(
+        confidence="confident",
+        text_answer="The podcast room is on Floor 1.",
+        text_tts="The podcast room is on floor one.",
+    )
+
+    with _patched_pipeline(
+        fake_retriever,
+        fake_llm,
+        lambda _text: (b"fake-wav-data", 1.25),
+    ) as (_, fake_tts), TestClient(app) as client:
+        first = client.post(
+            "/api/answer",
+            json={"question": "Where is the podcast room?"},
+        )
+        second = client.post(
+            "/api/answer",
+            json={"question": "Where is the podcast room?"},
+        )
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert first.json()["cached"] is False
+    assert second.json()["cached"] is True
+    assert second.json()["text_answer"] == first.json()["text_answer"]
+    assert fake_retriever.search.call_count == 1
+    assert fake_llm.generate_answer.call_count == 1
+    assert fake_tts.synthesize.call_count == 1
+
+
+def test_answer_cache_normalizes_question():
+    """
+    Treat case/whitespace variants as the same cached question.
+    """
+    fake_retriever = MagicMock()
+    fake_retriever.search.return_value = [
+        {
+            "document": "Where is the podcast room?",
+            "metadata": {"answer": "The podcast room is on Floor 1."},
+            "distance": 0.2,
+        }
+    ]
+
+    fake_llm = MagicMock()
+    fake_llm.generate_answer.return_value = AssistantResponse(
+        confidence="confident",
+        text_answer="The podcast room is on Floor 1.",
+        text_tts="The podcast room is on floor one.",
+    )
+
+    with _patched_pipeline(fake_retriever, fake_llm), TestClient(app) as client:
+        first = client.post(
+            "/api/answer",
+            json={"question": "  Di Mana   Podcast?  "},
+        )
+        second = client.post(
+            "/api/answer",
+            json={"question": "di mana podcast?"},
+        )
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert second.json()["cached"] is True
+    assert fake_retriever.search.call_count == 1
+    assert fake_llm.generate_answer.call_count == 1
+
+
+def test_answer_does_not_cache_tts_fallback():
+    """
+    Re-run the pipeline when the previous response had no synthesized audio.
+    """
+    fake_retriever = MagicMock()
+    fake_retriever.search.return_value = [
+        {
+            "document": "Where is the podcast room?",
+            "metadata": {"answer": "The podcast room is on Floor 1."},
+            "distance": 0.2,
+        }
+    ]
+
+    fake_llm = MagicMock()
+    fake_llm.generate_answer.return_value = AssistantResponse(
+        confidence="confident",
+        text_answer="The podcast room is on Floor 1.",
+        text_tts="The podcast room is on floor one.",
+    )
+
+    calls = {"count": 0}
+
+    def _sometimes_boom(_text: str):
+        calls["count"] += 1
+        if calls["count"] == 1:
+            raise RuntimeError("tts exploded")
+        return (b"fake-wav-data", 1.0)
+
+    with _patched_pipeline(fake_retriever, fake_llm, _sometimes_boom), TestClient(app) as client:
+        first = client.post("/api/answer", json={"question": "Where is the podcast room?"})
+        second = client.post("/api/answer", json={"question": "Where is the podcast room?"})
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert first.json()["audio_base64"] == ""
+    assert first.json()["cached"] is False
+    assert second.json()["audio_base64"] != ""
+    assert second.json()["cached"] is False
+    assert fake_retriever.search.call_count == 2
+    assert fake_llm.generate_answer.call_count == 2
+
+
+def test_answer_cache_can_be_invalidated():
+    """
+    Remove a cached answer so the next request regenerates a fresh response.
+    """
+    fake_retriever = MagicMock()
+    fake_retriever.search.return_value = [
+        {
+            "document": "Where is the podcast room?",
+            "metadata": {"answer": "The podcast room is on Floor 1."},
+            "distance": 0.2,
+        }
+    ]
+
+    fake_llm = MagicMock()
+    fake_llm.generate_answer.return_value = AssistantResponse(
+        confidence="confident",
+        text_answer="The podcast room is on Floor 1.",
+        text_tts="The podcast room is on floor one.",
+    )
+
+    with _patched_pipeline(fake_retriever, fake_llm), TestClient(app) as client:
+        first = client.post("/api/answer", json={"question": "Where is the podcast room?"})
+        invalidation = client.post(
+            "/api/answer/cache/invalidate",
+            json={"question": "Where is the podcast room?"},
+        )
+        third = client.post("/api/answer", json={"question": "Where is the podcast room?"})
+
+    assert first.json()["cached"] is False
+    assert invalidation.status_code == 200
+    assert invalidation.json() == {"deleted": True}
+    assert third.json()["cached"] is False
+    assert fake_retriever.search.call_count == 2
+    assert fake_llm.generate_answer.call_count == 2
+
+
+def test_answer_cache_invalidate_returns_false_for_missing_entry():
+    """
+    Report when no cache entry existed for the requested question.
+    """
+    with _patched_pipeline(), TestClient(app) as client:
+        response = client.post(
+            "/api/answer/cache/invalidate",
+            json={"question": "Unknown question"},
+        )
+
+    assert response.status_code == 200
+    assert response.json() == {"deleted": False}
+
+
+def test_answer_cache_invalidate_requires_token_when_configured():
+    """
+    Reject invalidation requests without the configured token.
+    """
+    original = settings.ANSWER_CACHE_INVALIDATE_TOKEN
+    settings.__dict__["ANSWER_CACHE_INVALIDATE_TOKEN"] = "secret"
+    try:
+        with _patched_pipeline(), TestClient(app) as client:
+            missing = client.post(
+                "/api/answer/cache/invalidate",
+                json={"question": "Where is the podcast room?"},
+            )
+            wrong = client.post(
+                "/api/answer/cache/invalidate",
+                json={"question": "Where is the podcast room?"},
+                headers={"X-Cache-Invalidate-Token": "wrong"},
+            )
+            ok = client.post(
+                "/api/answer/cache/invalidate",
+                json={"question": "Where is the podcast room?"},
+                headers={"X-Cache-Invalidate-Token": "secret"},
+            )
+
+        # Non-ASCII header values can't be sent via httpx/TestClient, but the
+        # server-side check must not 500 if such a value is received.
+        import pytest as _pytest
+        from fastapi import HTTPException
+
+        from service.routes import _require_cache_invalidate_token
+
+        with _pytest.raises(HTTPException) as exc:
+            _require_cache_invalidate_token("s\u00e9cret")
+        assert exc.value.status_code == 401
+    finally:
+        settings.__dict__["ANSWER_CACHE_INVALIDATE_TOKEN"] = original
+
+    assert missing.status_code == 401
+    assert wrong.status_code == 401
+    assert ok.status_code == 200
+    assert ok.json() == {"deleted": False}
+
+
+def test_answer_cache_clear_endpoint_clears_entries():
+    """
+    Clear all cached answers when requested.
+    """
+    fake_retriever = MagicMock()
+    fake_retriever.search.return_value = [
+        {
+            "document": "Where is the podcast room?",
+            "metadata": {"answer": "The podcast room is on Floor 1."},
+            "distance": 0.2,
+        }
+    ]
+    fake_llm = MagicMock()
+    fake_llm.generate_answer.return_value = AssistantResponse(
+        confidence="confident",
+        text_answer="The podcast room is on Floor 1.",
+        text_tts="The podcast room is on floor one.",
+    )
+
+    with _patched_pipeline(fake_retriever, fake_llm), TestClient(app) as client:
+        first = client.post("/api/answer", json={"question": "Where is the podcast room?"})
+        cleared = client.post("/api/answer/cache/clear")
+        second = client.post("/api/answer", json={"question": "Where is the podcast room?"})
+
+    assert first.json()["cached"] is False
+    assert cleared.status_code == 200
+    assert cleared.json() == {"deleted": True}
+    assert second.json()["cached"] is False
+    assert fake_retriever.search.call_count == 2
+
+
 def test_answer_handles_llm_failure():
     """
     Return an HTTP 500 when answer generation fails.

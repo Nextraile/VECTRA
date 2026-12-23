@@ -61,3 +61,11 @@ class AnswerResponse(BaseModel):
     duration: float
     audio_base64: str
     references: list[Reference] = Field(default_factory=list)
+    cached: bool = False
+
+
+class CacheInvalidateResponse(BaseModel):
+    """
+    Result of a cache invalidation request.
+    """
+    deleted: bool

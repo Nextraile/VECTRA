@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from common.config import settings
+from service.cache import AnswerCache
 from service.llm import LLMService
 from service.retriever import RetrieverService
 from service.routes import router
@@ -26,6 +27,7 @@ stt_service = STTService()
 tts_service = TTSService()
 retriever_service = None
 llm_service = None
+answer_cache = None
 
 
 @asynccontextmanager
@@ -33,7 +35,7 @@ async def lifespan(app: FastAPI):
     """
     Initialize application services at startup and release references at shutdown.
     """
-    global retriever_service, llm_service
+    global retriever_service, llm_service, answer_cache
 
     try:
         settings.validate()
@@ -42,11 +44,21 @@ async def lifespan(app: FastAPI):
         tts_service.load_model()
         retriever_service = RetrieverService()
         llm_service = LLMService()
+        answer_cache = AnswerCache(
+            maxsize=settings.ANSWER_CACHE_MAXSIZE,
+            ttl_seconds=settings.ANSWER_CACHE_TTL_SECONDS,
+            max_entry_bytes=settings.ANSWER_CACHE_MAX_ENTRY_BYTES,
+            max_total_bytes=settings.ANSWER_CACHE_MAX_TOTAL_BYTES,
+        )
+        if not settings.ANSWER_CACHE_ENABLED:
+            answer_cache.clear()
+            answer_cache.maxsize = 0
 
         app.state.stt_service = stt_service
         app.state.tts_service = tts_service
         app.state.retriever_service = retriever_service
         app.state.llm_service = llm_service
+        app.state.answer_cache = answer_cache
 
         yield
     finally:
@@ -60,6 +72,9 @@ async def lifespan(app: FastAPI):
         if retriever_service is not None:
             retriever_service.collection = None
             retriever_service.client = None
+        if answer_cache is not None:
+            answer_cache.clear()
+        answer_cache = None
         llm_service = None
         retriever_service = None
 
