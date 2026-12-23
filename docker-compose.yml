@@ -6,9 +6,6 @@ services:
       context: ./backend
       dockerfile: docker/Dockerfile
     image: vectra-backend
-    ports:
-      # Keep the unauthenticated API on the host loopback by default.
-      - "127.0.0.1:8000:8000"
     env_file:
       - ./backend/.env
     environment:
@@ -42,13 +39,14 @@ services:
         max-file: "3"
 
   frontend:
+    image: vectra-frontend
     build:
       context: ./frontend
     ports:
       # Serve the SPA on loopback; nginx proxies /api and /health to the
       # backend service inside the compose network, so the browser only ever
       # talks to a single origin and CORS is not needed.
-      - "127.0.0.1:8080:80"
+      - "127.0.0.1:${FRONTEND_PORT:-8080}:80"
     # Start order only: a misconfigured backend must not block the frontend
     # from starting, so this intentionally does not wait for `healthy`.
     depends_on:

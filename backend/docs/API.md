@@ -2,7 +2,11 @@
 
 ## Base URL
 
-`http://localhost:8000`
+Local development: `http://localhost:8000`
+
+Docker deployment: `http://localhost:8080` (or `FRONTEND_PORT`) via the
+frontend nginx proxy - the backend port is not published on the host and all
+`/api/...` and `/health` paths are forwarded unchanged.
 
 ## 1. Health Check
 
@@ -277,8 +281,9 @@ From the repository root:
 docker compose up --build
 ```
 
-Before the first run, create `backend/.env` (or `backend/.env.example` copy)
-and set `GEMINI_API_KEY`. The compose file mounts `backend/data/` so the Chroma
+Before the first run, create `backend/.env` (from `backend/.env.example`) and
+set `GEMINI_API_KEY`, and create `frontend/.env` (from `frontend/.env.example`)
+for build-time settings such as `VITE_RANGE_WS_URL`. The compose file mounts `backend/data/` so the Chroma
 DB persists across restarts, caches downloaded STT/TTS/embedding models in a
 named volume, and installs CPU-only Torch. The first startup downloads those
 models; the `/health` healthcheck allows a five-minute start period for it.

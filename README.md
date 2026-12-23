@@ -82,6 +82,7 @@ Linux/macOS:
 
 ```bash
 cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
 # Set GEMINI_API_KEY in backend/.env
 docker compose up --build
 ```
@@ -90,14 +91,18 @@ Windows (PowerShell):
 
 ```powershell
 Copy-Item backend\.env.example backend\.env
+Copy-Item frontend\.env.example frontend\.env
 # Set GEMINI_API_KEY in backend\.env
 docker compose up --build
 ```
 
-This starts the backend on `http://localhost:8000` and the frontend on
-`http://localhost:8080`. nginx serves the built SPA and proxies `/api` and
-`/health` to the backend service inside the compose network, so no CORS
-configuration is needed. The compose file persists the Chroma DB under
+This starts the frontend on `http://localhost:8080` (set `FRONTEND_PORT` in
+the repository-root `.env` to change it). The backend is not published on the
+host; nginx serves the built SPA and proxies `/api` and `/health` to the
+backend service inside the compose network, so no CORS configuration is
+needed. The frontend build reads `frontend/.env` (e.g. `VITE_RANGE_WS_URL` for
+the person-range sensor socket) at build time and forces `VITE_API_BASE_URL`
+to be empty so the SPA talks to its own origin. The compose file persists the Chroma DB under
 `backend/data/`, caches downloaded models in a named volume, and installs
 CPU-only Torch to keep the image small. The first startup downloads the
 Whisper, Supertonic, and embedding models; the healthcheck allows up to five
