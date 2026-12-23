@@ -1,115 +1,45 @@
-# VECTRA
+# VECTRA Frontend
 
-Voice-based library assistant for Universitas Diponegoro.
+React + Vite single-page app for the VECTRA voice library assistant. See the
+[root README](../README.md) for the full project (backend, knowledge-base
+ingestion, Docker deployment).
 
-Pipeline: speech-to-text (Faster-Whisper) → retrieval (Chroma) → structured
-answer generation (Gemini) → text-to-speech (Supertonic).
-
-## Backend
-
-### Prerequisites
-
-- Python 3.12+
-- A Gemini API key
-
-### Setup
-
-Linux/macOS:
+## Development
 
 ```bash
-cd backend
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt -r requirements-dev.txt
-cp .env.example .env
-# Set GEMINI_API_KEY in backend/.env
+cd frontend
+npm install
+cp .env.example .env   # configure the range sensor WebSocket
+npm run dev
 ```
 
-Windows (PowerShell):
+With `VITE_API_BASE_URL` unset the app calls the backend on
+`http://localhost:8000`. For a deployed frontend, set `VITE_API_BASE_URL` to
+the backend origin in `.env`.
 
-```powershell
-cd backend
-python -m venv .venv
-.venv\Scripts\Activate.ps1
-pip install -r requirements.txt -r requirements-dev.txt
-Copy-Item .env.example .env
-# Set GEMINI_API_KEY in backend\.env
-```
+## Environment variables (`frontend/.env`)
 
-### Load the knowledge base
+All values are baked into the bundle at build time (Vite `import.meta.env`).
+
+- `VITE_API_BASE_URL` - backend base URL. Empty/unset falls back to
+  `http://localhost:8000` in dev; the Docker build forces it empty so the SPA
+  calls its own origin (nginx proxies `/api` and `/health`).
+- `VITE_RANGE_WS_URL` - person-range sensor WebSocket. A full endpoint
+  (`wss://host/distance`) is used as-is; a bare host gets `VITE_RANGE_WS_PATH`
+  appended. When unset it is derived from `VITE_API_BASE_URL`.
+- `VITE_RANGE_WS_PATH` - sensor path, default `/distance`.
+- `VITE_RANGE_SOCKET_ENABLED` - set `false` to disable the sensor socket.
+- `VITE_RANGE_RECONNECT_MS` / `VITE_RANGE_RECONNECT_MAX_MS` - reconnect
+  backoff bounds in milliseconds (default `2000` / `30000`).
+
+## Docker
+
+The root `docker-compose.yml` builds this app (`frontend/Dockerfile`:
+Node build -> nginx) and serves it on `http://localhost:8080` by default,
+proxying `/api` and `/health` to the backend service. `frontend/.env` is
+included in the Docker build context, so create it from `.env.example` before
+`docker compose up --build`.
 
 ```bash
-cd backend
-python -m ingestion.load_qa --csv data/qa.csv --reset
+docker compose up --build frontend
 ```
-
-The bundled `data/qa.csv` contains Indonesian question/answer pairs. With
-`--reset`, a valid header-only CSV intentionally clears the collection; a
-malformed CSV or one containing data rows but no usable pairs fails before
-resetting, preserving the existing collection.
-
-### Run the API
-
-```bash
-cd backend
-uvicorn service.main:app --reload
-```
-
-### Run the tests
-
-```bash
-cd backend
-python -m pytest
-```
-
-### Evaluate retrieval quality
-
-```bash
-cd backend
-python -m evaluation.evaluate_retrieval --top-k 5 --verbose
-```
-
-This scores the retriever against a manually written query set and reports
-recall@k, MRR, and distance-threshold behavior. It uses a temporary collection,
-so it never touches `backend/data/chroma`. See
-[`backend/docs/API.md`](backend/docs/API.md#retrieval-evaluation) for details.
-
-### Run with Docker
-
-Linux/macOS:
-
-```bash
-cd backend
-cp .env.example .env
-# Set GEMINI_API_KEY in backend/.env
-docker compose -f docker/docker-compose.yml up --build
-```
-
-Windows (PowerShell):
-
-```powershell
-cd backend
-Copy-Item .env.example .env
-# Set GEMINI_API_KEY in backend\.env
-docker compose -f docker/docker-compose.yml up --build
-```
-
-The compose file persists the Chroma DB under `backend/data/`, caches downloaded
-models in a named volume, and installs CPU-only Torch to keep the image small.
-The first startup downloads the Whisper, Supertonic, and embedding models; the
-healthcheck allows up to five minutes for that.
-
-```bash
-# Load QA data inside the container (first run or after CSV changes)
-docker compose -f docker/docker-compose.yml run --rm backend python -m ingestion.load_qa --csv data/qa.csv --reset
-```
-
-### Endpoints
-
-- `GET /health`
-- `POST /api/stt` — multipart upload, returns `{language, text}`
-- `POST /api/answer` — `{question}` (or legacy `{text}`), returns
-  `{confidence, text_answer, duration, audio_base64}`
-
-See [`backend/docs/API.md`](backend/docs/API.md) for the full contract and
-configuration table.

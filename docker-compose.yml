@@ -3,21 +3,18 @@ name: vectra
 services:
   backend:
     build:
-      context: ..
+      context: ./backend
       dockerfile: docker/Dockerfile
     image: vectra-backend
-    ports:
-      # Keep the unauthenticated API on the host loopback by default.
-      - "127.0.0.1:8000:8000"
     env_file:
-      - ../.env
+      - ./backend/.env
     environment:
       CHROMA_PATH: /app/backend/data/chroma
       HF_HOME: /app/backend/.cache/huggingface
       SUPERTONIC_CACHE_DIR: /app/backend/.cache/supertonic
     volumes:
       # Persist the Chroma DB and QA data across container restarts.
-      - ../data:/app/backend/data
+      - ./backend/data:/app/backend/data
       # Persist downloaded STT/TTS/embedding models across container rebuilds.
       - model-cache:/app/backend/.cache
     # Gunicorn replaces workers that stop heartbeating for 600 seconds.
@@ -40,6 +37,20 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+
+  frontend:
+    image: vectra-frontend
+    build:
+      context: ./frontend
+    ports:
+      # Serve the SPA on loopback; nginx proxies /api and /health to the
+      # backend service inside the compose network, so the browser only ever
+      # talks to a single origin and CORS is not needed.
+      - "127.0.0.1:${FRONTEND_PORT:-8080}:80"
+    # Start order only: a misconfigured backend must not block the frontend
+    # from starting, so this intentionally does not wait for `healthy`.
+    depends_on:
+      - backend
 
 volumes:
   model-cache:

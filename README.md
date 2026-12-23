@@ -76,32 +76,41 @@ so it never touches `backend/data/chroma`. See
 
 ### Run with Docker
 
+From the repository root:
+
 Linux/macOS:
 
 ```bash
-cd backend
-cp .env.example .env
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
 # Set GEMINI_API_KEY in backend/.env
-docker compose -f docker/docker-compose.yml up --build
+docker compose up --build
 ```
 
 Windows (PowerShell):
 
 ```powershell
-cd backend
-Copy-Item .env.example .env
+Copy-Item backend\.env.example backend\.env
+Copy-Item frontend\.env.example frontend\.env
 # Set GEMINI_API_KEY in backend\.env
-docker compose -f docker/docker-compose.yml up --build
+docker compose up --build
 ```
 
-The compose file persists the Chroma DB under `backend/data/`, caches downloaded
-models in a named volume, and installs CPU-only Torch to keep the image small.
-The first startup downloads the Whisper, Supertonic, and embedding models; the
-healthcheck allows up to five minutes for that.
+This starts the frontend on `http://localhost:8080` (set `FRONTEND_PORT` in
+the repository-root `.env` to change it). The backend is not published on the
+host; nginx serves the built SPA and proxies `/api` and `/health` to the
+backend service inside the compose network, so no CORS configuration is
+needed. The frontend build reads `frontend/.env` (e.g. `VITE_RANGE_WS_URL` for
+the person-range sensor socket) at build time and forces `VITE_API_BASE_URL`
+to be empty so the SPA talks to its own origin. The compose file persists the Chroma DB under
+`backend/data/`, caches downloaded models in a named volume, and installs
+CPU-only Torch to keep the image small. The first startup downloads the
+Whisper, Supertonic, and embedding models; the healthcheck allows up to five
+minutes for that.
 
 ```bash
 # Load QA data inside the container (first run or after CSV changes)
-docker compose -f docker/docker-compose.yml run --rm backend python -m ingestion.load_qa --csv data/qa.csv --reset
+docker compose run --rm backend python -m ingestion.load_qa --csv data/qa.csv --reset
 ```
 
 After rebuilding/resetting QA data on a running API server, clear stale cached
