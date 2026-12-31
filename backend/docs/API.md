@@ -78,10 +78,11 @@ Content-Type: `application/json`
     {
       "question": "Di mana ruang podcast?",
       "answer": "Ruang podcast berada di Lantai 1.",
-      "source": "qa.csv"
+      "source": "qa.csv",
+      "image": null,
+      "link": []
     }
-  ]
-  "audio_base64": "BASE64_ENCODED_WAV_AUDIO",
+  ],
   "cached": false
 }
 ```
@@ -193,7 +194,18 @@ If `ANSWER_CACHE_INVALIDATE_TOKEN` is set, include the same value in the
 
 ## Loading the Knowledge Base
 
-The ingestion script reads a CSV with `question` and `answer` columns:
+The ingestion script reads a CSV with these columns:
+
+| Column | Required | Description |
+| --- | --- | --- |
+| `question` | Yes | Question text, embedded as the Chroma document. |
+| `answers` | Yes | Single answer text (the legacy `answer` column is still accepted). |
+| `image` | No | Single external image URL or path (at most one image). |
+| `link` | No | Additional reference URLs, separated by `|` (or a JSON array string). |
+
+The Chroma collection stores `question`, `answers`, `source`, and optional
+`image` and `link` (JSON array string) in metadata. `/api/answer` returns
+`image` and `link` on each reference entry.
 
 ```bash
 cd backend

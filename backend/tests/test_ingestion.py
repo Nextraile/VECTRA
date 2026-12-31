@@ -24,7 +24,9 @@ def test_read_qa_rows_skips_incomplete_rows(tmp_path):
 
     rows = read_qa_rows(csv_path)
 
-    assert rows == [("Where is X?", "X is here.")]
+    assert [(row.question, row.answers) for row in rows] == [
+        ("Where is X?", "X is here.")
+    ]
 
 
 def test_load_qa_builds_documents_and_metadata(tmp_path):
@@ -50,8 +52,8 @@ def test_load_qa_builds_documents_and_metadata(tmp_path):
     args = retriever.add_documents.call_args.args
     assert args[0] == ["Where is X?", "Where is Y?"]
     assert args[1] == [
-        {"question": "Where is X?", "answer": "X is here.", "source": "qa.csv"},
-        {"question": "Where is Y?", "answer": "Y is here.", "source": "qa.csv"},
+        {"question": "Where is X?", "answers": "X is here.", "source": "qa.csv"},
+        {"question": "Where is Y?", "answers": "Y is here.", "source": "qa.csv"},
     ]
     assert args[2] == ["qa-0", "qa-1"]
     assert retriever.add_documents.call_args.kwargs == {"batch_size": 1}
@@ -114,7 +116,7 @@ def test_read_qa_rows_rejects_missing_columns(tmp_path):
         encoding="utf-8",
     )
 
-    with pytest.raises(CSVFormatError, match="kolom 'question' dan 'answer'"):
+    with pytest.raises(CSVFormatError, match="kolom 'question' dan 'answers'"):
         read_qa_rows(csv_path)
 
 

@@ -26,6 +26,7 @@ from evaluation.evaluate_retrieval import (
     threshold_table,
 )
 from ingestion.load_qa import DEFAULT_CSV, read_qa_rows
+from service.qa_schema import QARecord
 
 
 def test_evaluation_dataset_resolves_against_qa_csv():
@@ -257,7 +258,10 @@ def test_build_retriever_removes_temp_directory_on_failure(
     )
 
     with pytest.raises(RuntimeError, match="failed"):
-        build_retriever([("pertanyaan", "jawaban")], evaluator.settings)
+        build_retriever(
+            [QARecord(question="pertanyaan", answers="jawaban")],
+            evaluator.settings,
+        )
 
     assert not temp_dir.exists()
 
@@ -336,7 +340,10 @@ def test_resolve_entries_rejects_unknown_expected_question():
     ]
 
     with pytest.raises(ValueError, match="Tidak ada di korpus"):
-        resolve_entries(entries, [("Di mana ruang podcast?", "Lantai 1.")])
+        resolve_entries(
+            entries,
+            [QARecord(question="Di mana ruang podcast?", answers="Lantai 1.")],
+        )
 
 
 def _write_queries(tmp_path, entries):
