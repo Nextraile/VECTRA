@@ -22,12 +22,14 @@ from service.retriever import RetrieverService
 from service.routes import router
 from service.stt import STTService
 from service.tts import TTSService
+from service.users import UsersService
 
 stt_service = STTService()
 tts_service = TTSService()
 retriever_service = None
 llm_service = None
 answer_cache = None
+users_service = None
 
 
 @asynccontextmanager
@@ -35,7 +37,7 @@ async def lifespan(app: FastAPI):
     """
     Initialize application services at startup and release references at shutdown.
     """
-    global retriever_service, llm_service, answer_cache
+    global retriever_service, llm_service, answer_cache, users_service
 
     try:
         settings.validate()
@@ -60,6 +62,9 @@ async def lifespan(app: FastAPI):
         app.state.llm_service = llm_service
         app.state.answer_cache = answer_cache
 
+        users_service = UsersService()
+        app.state.users_service = users_service
+
         yield
     finally:
         # Best-effort cleanup. These libraries don't expose uniform close APIs,
@@ -74,7 +79,10 @@ async def lifespan(app: FastAPI):
             retriever_service.client = None
         if answer_cache is not None:
             answer_cache.clear()
+        if users_service is not None:
+            users_service.close()
         answer_cache = None
+        users_service = None
         llm_service = None
         retriever_service = None
 

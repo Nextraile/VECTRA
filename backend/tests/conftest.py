@@ -14,6 +14,7 @@ import tempfile
 # Override an inherited empty value as well as an absent one; `setdefault` would
 # keep `GEMINI_API_KEY=""` and settings validation would still fail.
 os.environ["GEMINI_API_KEY"] = os.environ.get("GEMINI_API_KEY") or "test-gemini-api-key"
+os.environ["JWT_SECRET"] = os.environ.get("JWT_SECRET") or "test-jwt-secret"
 
 _test_chroma_path = tempfile.mkdtemp(prefix="vectra-test-chroma-")
 os.environ["CHROMA_PATH"] = _test_chroma_path

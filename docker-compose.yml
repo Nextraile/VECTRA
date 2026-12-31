@@ -12,6 +12,10 @@ services:
       CHROMA_PATH: /app/backend/data/chroma
       HF_HOME: /app/backend/.cache/huggingface
       SUPERTONIC_CACHE_DIR: /app/backend/.cache/supertonic
+      DATABASE_HOST: postgres
+    depends_on:
+      postgres:
+        condition: service_healthy
     volumes:
       # Persist the Chroma DB and QA data across container restarts.
       - ./backend/data:/app/backend/data
@@ -38,6 +42,23 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  postgres:
+    image: postgres:16-alpine
+    restart: "on-failure:3"
+    env_file:
+      - ./backend/.env
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      # Mounted read-only so the backend can create the schema on startup.
+      - ./backend/db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - "pg_isready -U ${POSTGRES_USER:-vectra} -d ${POSTGRES_DB:-vectra}"
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   frontend:
     image: vectra-frontend
     build:
@@ -54,3 +75,4 @@ services:
 
 volumes:
   model-cache:
+  postgres-data:

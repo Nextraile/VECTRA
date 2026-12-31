@@ -13,16 +13,26 @@ import tempfile
 from contextlib import suppress
 from typing import Annotated
 
-from fastapi import APIRouter, File, Header, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Header, HTTPException, Request, UploadFile
 from starlette.concurrency import run_in_threadpool
 
 from common.config import settings
+from service.auth import (
+    create_access_token,
+    hash_password,
+    require_superadmin,
+    verify_password,
+)
 from service.llm import AssistantResponse
 from service.messages import UNSURE_NO_DOCUMENTS
 from service.schemas import (
+    AdminCreateRequest,
+    AdminUserResponse,
     AnswerRequest,
     AnswerResponse,
     CacheInvalidateResponse,
+    LoginRequest,
+    LoginResponse,
     Reference,
     STTResponse,
 )
@@ -324,3 +334,81 @@ async def clear_answer_cache(
 
     answer_cache.clear()
     return CacheInvalidateResponse(deleted=True)
+
+
+# ==================== Admin authentication ====================
+
+@router.post("/api/login", response_model=LoginResponse)
+async def admin_login(payload: LoginRequest, request: Request):
+    """
+    Authenticate an administrator and issue a JWT access token.
+    """
+    users = request.app.state.users_service
+    user = users.get_by_username(payload.username)
+
+    if user is None or not verify_password(payload.password, user["password_hash"]):
+        raise HTTPException(
+            status_code=401,
+            detail="Username atau kata sandi salah.",
+        )
+
+    return LoginResponse(
+        access_token=create_access_token(user["id"], user["role"]),
+        user_id=user["id"],
+        username=user["username"],
+        role=user["role"],
+    )
+
+
+@router.get("/api/admin/users", response_model=list[AdminUserResponse])
+async def admin_list_users(
+    request: Request,
+    _user: Annotated[dict, Depends(require_superadmin)],
+):
+    """
+    List administrator accounts (superadmin only).
+    """
+    return [
+        AdminUserResponse(
+            id=row["id"],
+            username=row["username"],
+            email=row["email"],
+            role=row["role"],
+        )
+        for row in request.app.state.users_service.list_users()
+    ]
+
+
+@router.post(
+    "/api/admin/users",
+    status_code=201,
+    response_model=AdminUserResponse,
+)
+async def admin_create_user(
+    payload: AdminCreateRequest,
+    request: Request,
+    _user: Annotated[dict, Depends(require_superadmin)],
+):
+    """
+    Create another administrator account (superadmin only).
+    """
+    users = request.app.state.users_service
+
+    if users.get_by_username(payload.username) or users.get_by_email(payload.email):
+        raise HTTPException(
+            status_code=409,
+            detail="Username atau email sudah terdaftar.",
+        )
+
+    row = users.create_admin(
+        username=payload.username,
+        email=payload.email,
+        password_hash=hash_password(payload.password),
+        role=payload.role,
+    )
+    return AdminUserResponse(
+        id=row["id"],
+        username=row["username"],
+        email=row["email"],
+        role=row["role"],
+    )
