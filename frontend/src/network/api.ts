@@ -1,4 +1,4 @@
-import { requestJson } from "./http";
+import { requestJson, setAuthToken, withAuth } from "./http";
 import type {
   AnswerRequest,
   AnswerResponse,
@@ -109,4 +109,90 @@ export function getAnswer(
     },
     parseAnswer
   );
+}
+
+export interface LoginRequest {
+  username: string;
+  password: string;
+}
+
+export interface LoginResponse {
+  access_token: string;
+  token_type: "bearer";
+  user_id: number;
+  username: string;
+  role: "admin" | "superadmin";
+}
+
+export interface AdminUser {
+  id: number;
+  username: string;
+  email: string;
+  role: "admin" | "superadmin";
+}
+
+function parseLogin(data: unknown): LoginResponse {
+  if (
+    !isRecord(data) ||
+    typeof data.access_token !== "string" ||
+    typeof data.user_id !== "number" ||
+    typeof data.username !== "string" ||
+    (data.role !== "admin" && data.role !== "superadmin")
+  ) {
+    throw new Error("Invalid login response from server.");
+  }
+  return {
+    access_token: data.access_token,
+    token_type: "bearer",
+    user_id: data.user_id,
+    username: data.username,
+    role: data.role,
+  };
+}
+
+function parseAdminUsers(data: unknown): AdminUser[] {
+  if (!Array.isArray(data)) {
+    throw new Error("Invalid admin users response from server.");
+  }
+  return data.map((item) => {
+    if (
+      !isRecord(item) ||
+      typeof item.id !== "number" ||
+      typeof item.username !== "string" ||
+      typeof item.email !== "string" ||
+      (item.role !== "admin" && item.role !== "superadmin")
+    ) {
+      throw new Error("Invalid admin user in response from server.");
+    }
+    return {
+      id: item.id,
+      username: item.username,
+      email: item.email,
+      role: item.role,
+    };
+  });
+}
+
+export function login(payload: LoginRequest): Promise<LoginResponse> {
+  return requestJson(
+    "/api/login",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+    (data) => {
+      const result = parseLogin(data);
+      setAuthToken(result.access_token);
+      return result;
+    }
+  );
+}
+
+export function logout(): void {
+  setAuthToken(null);
+}
+
+export function listAdminUsers(): Promise<AdminUser[]> {
+  return requestJson("/api/admin/users", withAuth(), parseAdminUsers);
 }
