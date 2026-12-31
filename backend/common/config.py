@@ -159,10 +159,6 @@ class Settings:
             raise ValueError("MAX_AUDIO_SIZE harus lebih besar dari nol.")
         if self.MAX_CHUNK_SIZE <= 0:
             raise ValueError("MAX_CHUNK_SIZE harus lebih besar dari nol.")
-        if not self.DATABASE_PASSWORD:
-            raise ValueError("DATABASE_PASSWORD belum dikonfigurasi.")
-        if not self.JWT_SECRET:
-            raise ValueError("JWT_SECRET belum dikonfigurasi.")
         if self.JWT_TTL_SECONDS <= 0:
             raise ValueError("JWT_TTL_SECONDS harus lebih besar dari nol.")
 
