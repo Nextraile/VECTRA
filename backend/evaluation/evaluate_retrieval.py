@@ -22,6 +22,7 @@ from common.config import (
     settings,
 )
 from ingestion.load_qa import DEFAULT_CSV, CSVFormatError, read_qa_rows
+from service.qa_schema import QARecord
 from service.retriever import RetrieverService
 
 DEFAULT_QUERIES = BACKEND_DIR / "evaluation" / "retrieval_queries.json"
@@ -163,7 +164,7 @@ def load_entries(path: Path) -> list[EvalEntry]:
 
 def resolve_entries(
     entries: list[EvalEntry],
-    rows: list[tuple[str, str]],
+    rows: list[QARecord],
 ) -> list[ResolvedEntry]:
     """
     Resolve expected question text and IDs against the loaded QA rows.
@@ -171,10 +172,10 @@ def resolve_entries(
     question_to_ids: dict[str, list[str]] = {}
     id_to_question: dict[str, str] = {}
 
-    for index, (question, _) in enumerate(rows):
+    for index, record in enumerate(rows):
         qa_id = f"qa-{index}"
-        question_to_ids.setdefault(question, []).append(qa_id)
-        id_to_question[qa_id] = question
+        question_to_ids.setdefault(record.question, []).append(qa_id)
+        id_to_question[qa_id] = record.question
 
     resolved = []
 
@@ -494,7 +495,7 @@ def category_table(outcomes: list[QueryOutcome], top_k: int) -> list[dict]:
 
 
 def build_retriever(
-    rows: list[tuple[str, str]],
+    rows: list[QARecord],
     service_settings: Settings,
 ) -> tuple[RetrieverService, Path]:
     """
@@ -509,15 +510,8 @@ def build_retriever(
             settings=service_settings,
         )
         retriever.add_documents(
-            [question for question, _ in rows],
-            [
-                {
-                    "question": question,
-                    "answer": answer,
-                    "source": "qa.csv",
-                }
-                for question, answer in rows
-            ],
+            [record.question for record in rows],
+            [record.to_chroma_metadata() for record in rows],
             [f"qa-{index}" for index in range(len(rows))],
         )
 
@@ -749,7 +743,7 @@ def parse_models(value: str) -> list[str]:
 
 def run_model(
     model: str,
-    rows: list[tuple[str, str]],
+    rows: list[QARecord],
     entries: list[ResolvedEntry],
     top_k: int,
     thresholds: tuple[float, ...],

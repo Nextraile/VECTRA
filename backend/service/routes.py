@@ -19,6 +19,7 @@ from starlette.concurrency import run_in_threadpool
 from common.config import settings
 from service.llm import AssistantResponse
 from service.messages import UNSURE_NO_DOCUMENTS
+from service.qa_schema import QARecord
 from service.schemas import (
     AnswerRequest,
     AnswerResponse,
@@ -39,14 +40,17 @@ def format_context(results: list[dict]) -> str:
     parts = []
 
     for result in results:
-        metadata = result.get("metadata") or {}
+        record = QARecord.from_chroma_metadata(
+            result.get("document", ""),
+            result.get("metadata"),
+        )
 
-        if "answer" in metadata:
+        if record.answers:
             parts.append(
-                f"Pertanyaan: {result['document']}\nJawaban: {metadata['answer']}"
+                f"Pertanyaan: {record.question}\nJawaban: {record.answers}"
             )
         else:
-            parts.append(result["document"])
+            parts.append(record.question)
 
     return "\n\n".join(parts)
 
@@ -58,12 +62,17 @@ def build_references(results: list[dict]) -> list[Reference]:
     references = []
 
     for result in results:
-        metadata = result.get("metadata") or {}
+        record = QARecord.from_chroma_metadata(
+            result.get("document", ""),
+            result.get("metadata"),
+        )
         references.append(
             Reference(
-                question=result.get("document", ""),
-                answer=metadata.get("answer", ""),
-                source=metadata.get("source", ""),
+                question=record.question,
+                answer=record.answers,
+                source=record.source or "",
+                image=record.image,
+                link=record.link,
             )
         )
 

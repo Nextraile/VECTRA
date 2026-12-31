@@ -1,7 +1,7 @@
 """
 Command-line ingestion utility for question-and-answer knowledge data.
 
-This module reads a CSV, filters incomplete rows, converts entries into Chroma
+This module reads a CSV, validates Q&A records, converts entries into Chroma
 documents and metadata, and optionally resets the existing collection first.
 """
 
@@ -10,10 +10,11 @@ import csv
 from pathlib import Path
 
 from common.config import BACKEND_DIR
+from service.qa_schema import QARecord
 from service.retriever import RetrieverService
 
 DEFAULT_CSV = BACKEND_DIR / "data" / "qa.csv"
-REQUIRED_COLUMNS = ("question", "answer")
+REQUIRED_COLUMNS = ("question",)
 
 
 class CSVFormatError(ValueError):
@@ -22,11 +23,11 @@ class CSVFormatError(ValueError):
     """
 
 
-def read_qa_rows(csv_path: Path) -> list[tuple[str, str]]:
+def read_qa_rows(csv_path: Path) -> list[QARecord]:
     """
-    Read valid question/answer pairs from a CSV file.
+    Read valid Q&A records from a CSV file.
     """
-    rows: list[tuple[str, str]] = []
+    rows: list[QARecord] = []
 
     try:
         with csv_path.open(mode="r", newline="", encoding="utf-8-sig") as file:
@@ -34,7 +35,7 @@ def read_qa_rows(csv_path: Path) -> list[tuple[str, str]]:
 
             if reader.fieldnames is None:
                 raise CSVFormatError(
-                    "Berkas CSV harus memiliki kolom 'question' dan 'answer'."
+                    "Berkas CSV harus memiliki kolom 'question' dan 'answers'."
                 )
 
             missing_columns = [
@@ -42,21 +43,30 @@ def read_qa_rows(csv_path: Path) -> list[tuple[str, str]]:
                 for column in REQUIRED_COLUMNS
                 if column not in reader.fieldnames
             ]
+            has_answers = any(
+                column in reader.fieldnames for column in ("answers", "answer")
+            )
 
-            if missing_columns:
+            if missing_columns or not has_answers:
                 raise CSVFormatError(
-                    "Berkas CSV harus memiliki kolom 'question' dan 'answer'."
+                    "Berkas CSV harus memiliki kolom 'question' dan 'answers'."
                 )
 
             saw_rows = False
 
             for row in reader:
                 saw_rows = True
-                question = (row.get("question") or "").strip()
-                answer = (row.get("answer") or "").strip()
+                try:
+                    record = QARecord.from_csv_row(
+                        row, source=csv_path.name
+                    )
+                except ValueError as exc:
+                    raise CSVFormatError(
+                        f"Baris data tidak valid: {exc}"
+                    ) from exc
 
-                if question and answer:
-                    rows.append((question, answer))
+                if record is not None:
+                    rows.append(record)
     except UnicodeDecodeError as exc:
         raise CSVFormatError(
             f"Berkas CSV bukan UTF-8 yang valid: {csv_path}."
@@ -76,7 +86,7 @@ def read_qa_rows(csv_path: Path) -> list[tuple[str, str]]:
     if saw_rows and not rows:
         raise CSVFormatError(
             "Berkas CSV tidak memiliki baris yang lengkap dengan kolom "
-            "'question' dan 'answer'."
+            "'question' dan 'answers'."
         )
 
     return rows
@@ -89,7 +99,7 @@ def load_qa(
     batch_size: int = 256,
 ) -> int:
     """
-    Load QA rows into the retriever collection and report the number loaded.
+    Load QA records into the retriever collection and report the number loaded.
     """
     if batch_size < 1:
         raise ValueError("batch_size harus lebih besar dari nol.")
@@ -103,16 +113,8 @@ def load_qa(
     if not rows:
         return 0
 
-    documents = [question for question, _ in rows]
-    source = Path(csv_path).name
-    metadatas = [
-        {
-            "question": question,
-            "answer": answer,
-            "source": source,
-        }
-        for question, answer in rows
-    ]
+    documents = [record.question for record in rows]
+    metadatas = [record.to_chroma_metadata() for record in rows]
     ids = [f"qa-{index}" for index in range(len(rows))]
 
     retriever.add_documents(
@@ -147,12 +149,15 @@ def main(argv: list[str] | None = None) -> int:
     Parse command-line arguments and run knowledge-base ingestion.
     """
     parser = argparse.ArgumentParser(
-        description="Muat pasangan pertanyaan/jawaban ke koleksi Chroma."
+        description="Muat data tanya-jawab ke koleksi Chroma."
     )
     parser.add_argument(
         "--csv",
         default=str(DEFAULT_CSV),
-        help="Lokasi berkas CSV dengan kolom 'question' dan 'answer'.",
+        help=(
+            "Lokasi berkas CSV dengan kolom 'question' dan 'answers', "
+            "serta kolom opsional 'image' dan 'link'."
+        ),
     )
     parser.add_argument(
         "--reset",
