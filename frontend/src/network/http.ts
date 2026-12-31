@@ -2,6 +2,31 @@ const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000"
 ).replace(/\/+$/, "");
 
+export function setAuthToken(token: string | null): void {
+  if (token) {
+    localStorage.setItem("vectra_admin_token", token);
+  } else {
+    localStorage.removeItem("vectra_admin_token");
+  }
+}
+
+export function getAuthToken(): string | null {
+  return localStorage.getItem("vectra_admin_token");
+}
+
+export function withAuth(init: RequestInit = {}): RequestInit {
+  const token = getAuthToken();
+  if (!token) return init;
+
+  return {
+    ...init,
+    headers: {
+      ...(init.headers as Record<string, string> | undefined),
+      Authorization: `Bearer ${token}`,
+    },
+  };
+}
+
 export class ApiError extends Error {
   readonly status: number;
   readonly detail: unknown;
