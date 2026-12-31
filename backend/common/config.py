@@ -126,6 +126,13 @@ class Settings:
     )
     MAX_AUDIO_SIZE: int = _read_int("MAX_AUDIO_SIZE", 10 * 1024 * 1024)  # 10 MB
     MAX_CHUNK_SIZE: int = _read_int("MAX_CHUNK_SIZE", 1 * 1024 * 1024)  # 1 MB
+    DATABASE_HOST: str = os.getenv("DATABASE_HOST", "postgres")
+    DATABASE_PORT: int = _read_int("DATABASE_PORT", 5432)
+    DATABASE_NAME: str = os.getenv("DATABASE_NAME", "vectra")
+    DATABASE_USER: str = os.getenv("DATABASE_USER", "vectra")
+    DATABASE_PASSWORD: str = os.getenv("DATABASE_PASSWORD", "")
+    JWT_SECRET: str = os.getenv("JWT_SECRET", "")
+    JWT_TTL_SECONDS: int = _read_int("JWT_TTL_SECONDS", 3600)
 
     def validate(self) -> None:
         """
@@ -152,6 +159,12 @@ class Settings:
             raise ValueError("MAX_AUDIO_SIZE harus lebih besar dari nol.")
         if self.MAX_CHUNK_SIZE <= 0:
             raise ValueError("MAX_CHUNK_SIZE harus lebih besar dari nol.")
+        if not self.DATABASE_PASSWORD:
+            raise ValueError("DATABASE_PASSWORD belum dikonfigurasi.")
+        if not self.JWT_SECRET:
+            raise ValueError("JWT_SECRET belum dikonfigurasi.")
+        if self.JWT_TTL_SECONDS <= 0:
+            raise ValueError("JWT_TTL_SECONDS harus lebih besar dari nol.")
 
 
 settings = Settings()

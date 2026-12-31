@@ -69,3 +69,42 @@ class CacheInvalidateResponse(BaseModel):
     Result of a cache invalidation request.
     """
     deleted: bool
+
+
+class LoginRequest(BaseModel):
+    """
+    Credentials for administrator login.
+    """
+    username: str = Field(min_length=1, max_length=50)
+    password: str = Field(min_length=1, max_length=128)
+
+
+class LoginResponse(BaseModel):
+    """
+    JWT access token issued after a successful login.
+    """
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"
+    user_id: int
+    username: str
+    role: Literal["admin", "superadmin"]
+
+
+class AdminCreateRequest(BaseModel):
+    """
+    Payload for creating another administrator account.
+    """
+    username: str = Field(min_length=1, max_length=50)
+    email: str = Field(min_length=3, max_length=255)
+    password: str = Field(min_length=8, max_length=128)
+    role: Literal["admin"] = "admin"
+
+
+class AdminUserResponse(BaseModel):
+    """
+    Administrator account details returned by the user management endpoints.
+    """
+    id: int
+    username: str
+    email: str
+    role: Literal["admin", "superadmin"]
