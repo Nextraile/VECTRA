@@ -131,6 +131,8 @@ class QAEntryResponse(BaseModel):
     image: str | None = None
     link: list[str] = Field(default_factory=list)
     source: str | None = None
+    created_at: str | None = None
+    updated_at: str | None = None
 
 
 class QAListResponse(BaseModel):

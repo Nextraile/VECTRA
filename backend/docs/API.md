@@ -416,7 +416,7 @@ Returns `access_token`, `token_type`, `user_id`, `username`, and `role`.
 
 - **GET** `/api/admin/qa?page=1&page_size=20&search=podcast&sort_by=question&sort_order=asc` — paginated list of entries
   - `search`: optional case-insensitive substring match on question or answer
-  - `sort_by`: `question` (default), `answers`, `source`, `id`
+  - `sort_by`: `question` (default), `answers`, `source`, `created_at`, `updated_at`, `id`
   - `sort_order`: `asc` (default) or `desc`
 - **GET** `/api/admin/qa/{id}` — fetch one entry
 - **POST** `/api/admin/qa` — create entry (`question`, `answers`, optional `image`, optional `link` array); generates a UUID ID and embeds it
@@ -427,8 +427,9 @@ Returns `access_token`, `token_type`, `user_id`, `username`, and `role`.
 - **GET** `/api/images/{filename}` — serve an uploaded/bundled Q&A image (public)
 
 CRUD changes clear the in-memory answer cache. Duplicate questions return 409.
-Chroma row IDs are UUIDs; existing legacy `qa-N` IDs are migrated with
-`python -m ingestion.migrate_ids`.
+Chroma row IDs are UUIDs. Chroma entries carry `created_at` and `updated_at`
+metadata; admin CRUD sets and updates them, ingestion stamps new CSV rows, and
+existing rows can be backfilled with `python -m ingestion.backfill_timestamps`.
 
 ### Question logs and stats
 

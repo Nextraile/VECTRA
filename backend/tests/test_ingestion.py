@@ -51,10 +51,15 @@ def test_load_qa_builds_documents_and_metadata(tmp_path):
 
     args = retriever.add_documents.call_args.args
     assert args[0] == ["Where is X?", "Where is Y?"]
-    assert args[1] == [
-        {"question": "Where is X?", "answers": "X is here.", "source": "qa.csv"},
-        {"question": "Where is Y?", "answers": "Y is here.", "source": "qa.csv"},
-    ]
+    for index, (question, answers) in enumerate(
+        [("Where is X?", "X is here."), ("Where is Y?", "Y is here.")]
+    ):
+        metadata = args[1][index]
+        assert metadata["question"] == question
+        assert metadata["answers"] == answers
+        assert metadata["source"] == "qa.csv"
+        assert metadata["created_at"] == metadata["updated_at"]
+        assert metadata["created_at"]
     assert len(args[2]) == 2
     assert len(set(args[2])) == 2
     assert all(

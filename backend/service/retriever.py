@@ -246,7 +246,14 @@ class RetrieverService:
         sort_order: str = "asc",
     ) -> tuple[list[dict], int]:
         """Return a filtered, sorted page of Chroma rows and the filtered count."""
-        if sort_by not in ("question", "answers", "source", "id"):
+        if sort_by not in (
+            "question",
+            "answers",
+            "source",
+            "id",
+            "created_at",
+            "updated_at",
+        ):
             raise ValueError("sort_by tidak didukung.")
         if sort_order not in ("asc", "desc"):
             raise ValueError("sort_order harus 'asc' atau 'desc'.")
@@ -291,6 +298,10 @@ class RetrieverService:
             key = lambda item: str(
                 item["metadata"].get("source") or ""
             ).casefold()
+        elif sort_by == "created_at":
+            key = lambda item: str(item["metadata"].get("created_at") or "")
+        elif sort_by == "updated_at":
+            key = lambda item: str(item["metadata"].get("updated_at") or "")
         else:
             key = lambda item: str(
                 item["metadata"].get("question") or item["document"] or ""

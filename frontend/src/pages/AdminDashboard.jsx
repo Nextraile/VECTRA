@@ -333,6 +333,8 @@ export default function AdminDashboard({ onLogout }) {
             <option value="question">Sort: Question</option>
             <option value="answers">Sort: Answer</option>
             <option value="source">Sort: Source</option>
+            <option value="created_at">Sort: Created date</option>
+            <option value="updated_at">Sort: Updated date</option>
             <option value="id">Sort: ID</option>
           </select>
           <select
@@ -437,6 +439,8 @@ export default function AdminDashboard({ onLogout }) {
                   <span>Links: {item.link.join(", ")}</span>
                 )}
                 <span>Source: {item.source || "-"}</span>
+                <span>Created: {formatDate(item.created_at)}</span>
+                <span>Updated: {formatDate(item.updated_at)}</span>
               </div>
               <div className="admin-dash__card-actions">
                 <button type="button" onClick={() => startEdit(item)} disabled={busy}>

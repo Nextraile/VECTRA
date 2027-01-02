@@ -208,6 +208,8 @@ export interface QAEntry {
   image: string | null;
   link: string[];
   source: string | null;
+  created_at: string | null;
+  updated_at: string | null;
 }
 
 export interface QAList {
@@ -281,6 +283,8 @@ function parseQAEntry(value: unknown): QAEntry {
       ? value.link.filter((item): item is string => typeof item === "string")
       : [],
     source: typeof value.source === "string" ? value.source : null,
+    created_at: typeof value.created_at === "string" ? value.created_at : null,
+    updated_at: typeof value.updated_at === "string" ? value.updated_at : null,
   };
 }
 

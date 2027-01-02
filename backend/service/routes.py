@@ -37,7 +37,7 @@ from service.auth import (
 )
 from service.llm import AssistantResponse
 from service.messages import UNSURE_NO_DOCUMENTS
-from service.qa_schema import QARecord
+from service.qa_schema import QARecord, utc_now_iso
 from service.schemas import (
     AdminActivityLogListResponse,
     AdminActivityLogResponse,
@@ -132,6 +132,8 @@ def _qa_response(row: dict) -> QAEntryResponse:
         image=record.image,
         link=record.link,
         source=record.source,
+        created_at=record.created_at,
+        updated_at=record.updated_at,
     )
 
 
@@ -556,7 +558,14 @@ async def admin_list_qa(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     search: str | None = Query(None, max_length=200),
-    sort_by: Literal["question", "answers", "source", "id"] = Query("question"),
+    sort_by: Literal[
+        "question",
+        "answers",
+        "source",
+        "id",
+        "created_at",
+        "updated_at",
+    ] = Query("question"),
     sort_order: Literal["asc", "desc"] = Query("asc"),
 ):
     """List knowledge-base entries with pagination, search, and sorting."""
@@ -671,7 +680,14 @@ async def admin_create_qa(
 ):
     """Create a knowledge-base entry and embed it in Chroma."""
     retriever = request.app.state.retriever_service
-    record = payload.model_copy(update={"source": payload.source or "admin"})
+    now = utc_now_iso()
+    record = payload.model_copy(
+        update={
+            "source": payload.source or "admin",
+            "created_at": now,
+            "updated_at": now,
+        }
+    )
 
     try:
         matches = await run_in_threadpool(
@@ -727,13 +743,16 @@ async def admin_update_qa(
             existing.get("document", ""),
             existing.get("metadata"),
         )
+        now = utc_now_iso()
         record = payload.model_copy(
             update={
                 "source": (
                     payload.source
                     if payload.source is not None
                     else existing_record.source
-                )
+                ),
+                "created_at": existing_record.created_at or now,
+                "updated_at": now,
             }
         )
 

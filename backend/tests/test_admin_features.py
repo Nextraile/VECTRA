@@ -83,6 +83,8 @@ def test_admin_qa_crud_and_cache_clear():
     assert body["question"] == "Di mana ruang rapat?"
     assert body["link"] == ["https://example.org/rapat"]
     assert body["source"] == "admin"
+    assert body["created_at"]
+    assert body["updated_at"] == body["created_at"]
     retriever.upsert_document.assert_called_once()
     cache.clear.assert_called_once()
 

@@ -8,6 +8,7 @@ JSON string when stored in the collection.
 """
 
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +17,10 @@ from pydantic import BaseModel, Field, field_validator
 LINK_SEPARATOR = "|"
 MAX_LINKS = 20
 IMAGE_URL_PREFIX = "/api/images/"
+
+
+def utc_now_iso() -> str:
+    return datetime.now(UTC).isoformat()
 
 
 def normalize_image_reference(value: str | None) -> str | None:
@@ -40,6 +45,8 @@ class QARecord(BaseModel):
     image: str | None = Field(default=None, max_length=2048)
     link: list[str] = Field(default_factory=list, max_length=MAX_LINKS)
     source: str | None = Field(default=None, max_length=255)
+    created_at: str | None = Field(default=None, max_length=64)
+    updated_at: str | None = Field(default=None, max_length=64)
 
     @field_validator("question", "answers")
     @classmethod
@@ -115,12 +122,18 @@ class QARecord(BaseModel):
         if not question or not answers:
             return None
 
+        now = utc_now_iso()
+        created_at = (row.get("created_at") or "").strip() or now
+        updated_at = (row.get("updated_at") or "").strip() or created_at
+
         return cls(
             question=question,
             answers=answers,
             image=normalize_image_reference(row.get("image")),
             link=(row.get("link") or "").strip(),
             source=source,
+            created_at=created_at,
+            updated_at=updated_at,
         )
 
     def to_chroma_metadata(self) -> dict[str, str]:
@@ -141,6 +154,10 @@ class QARecord(BaseModel):
             metadata["image"] = self.image
         if self.link:
             metadata["link"] = json.dumps(self.link, ensure_ascii=False)
+        if self.created_at is not None:
+            metadata["created_at"] = self.created_at
+        if self.updated_at is not None:
+            metadata["updated_at"] = self.updated_at
 
         return metadata
 
@@ -166,6 +183,8 @@ class QARecord(BaseModel):
             image=data.get("image"),
             link=data.get("link"),
             source=data.get("source"),
+            created_at=data.get("created_at"),
+            updated_at=data.get("updated_at"),
         )
 
     def to_csv_row(self) -> dict[str, str]:

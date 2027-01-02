@@ -137,20 +137,21 @@ def test_load_qa_stores_new_metadata_without_none_values(tmp_path):
     assert load_qa(csv_path, retriever, reset=True) == 2
 
     metadatas = retriever.add_documents.call_args.args[1]
-    assert metadatas[0] == {
-        "question": "Q1?",
-        "answers": "A1.",
-        "source": "qa.csv",
-        "image": "https://example.org/a.jpg",
-        "link": json.dumps(
-            ["https://example.org/1", "https://example.org/2"]
-        ),
-    }
-    assert metadatas[1] == {
-        "question": "Q2?",
-        "answers": "A2.",
-        "source": "qa.csv",
-    }
+    assert metadatas[0]["question"] == "Q1?"
+    assert metadatas[0]["answers"] == "A1."
+    assert metadatas[0]["source"] == "qa.csv"
+    assert metadatas[0]["image"] == "https://example.org/a.jpg"
+    assert metadatas[0]["link"] == json.dumps(
+        ["https://example.org/1", "https://example.org/2"]
+    )
+    assert metadatas[0]["created_at"] == metadatas[0]["updated_at"]
+    assert metadatas[0]["created_at"]
+    assert metadatas[1]["question"] == "Q2?"
+    assert metadatas[1]["answers"] == "A2."
+    assert metadatas[1]["source"] == "qa.csv"
+    assert metadatas[1]["created_at"] == metadatas[1]["updated_at"]
+    assert "image" not in metadatas[1]
+    assert "link" not in metadatas[1]
 
 
 def test_build_references_and_context_expose_image_and_links():
