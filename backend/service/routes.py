@@ -847,6 +847,23 @@ async def admin_list_questions(
     )
 
 
+@router.get("/api/public/stats", response_model=AnswerStatsResponse)
+async def public_stats(
+    request: Request,
+):
+    """Return safe aggregate answer counters for the public UI."""
+    analytics = request.app.state.analytics_service
+    try:
+        stats = await run_in_threadpool(analytics.get_stats)
+    except Exception as exc:
+        logger.exception("Failed to fetch public answer stats")
+        raise HTTPException(
+            status_code=500,
+            detail="Gagal mengambil statistik.",
+        ) from exc
+    return AnswerStatsResponse(**stats)
+
+
 @router.get("/api/admin/stats", response_model=AnswerStatsResponse)
 async def admin_stats(
     request: Request,

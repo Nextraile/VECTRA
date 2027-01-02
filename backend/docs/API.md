@@ -434,6 +434,7 @@ existing rows can be backfilled with `python -m ingestion.backfill_timestamps`.
 ### Question logs and stats
 
 - **GET** `/api/admin/questions?confidence=unsure&page=1&page_size=20` — paginated question logs; `confidence` filter is optional (`confident` or `unsure`)
+- **GET** `/api/public/stats` — public aggregate stats (`confident_count`, `unsure_count`, `total_count`, `updated_at`), no auth
 - **GET** `/api/admin/stats` — `confident_count`, `unsure_count`, `total_count`, `updated_at`
 - **GET** `/api/admin/activity?page=1&page_size=20` — newest-first admin/superadmin activity log entries
 

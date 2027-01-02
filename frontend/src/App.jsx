@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import Main from "@/pages/Main";
+import MainV2 from "@/pages/MainV2";
 import { VisualizerProvider } from "@/features/visualizer/VisualizerProvider";
 
 import { DEBUG_MODE } from "@/config/debug.config";
@@ -28,6 +29,14 @@ function App() {
   const lab = new URLSearchParams(window.location.search).get("lab");
   if (lab === "bg") return <BackgroundLab />;
   if (lab === "gl") return <BackgroundLabGL />;
+
+  if (path === "/v2") {
+    return (
+      <VisualizerProvider>
+        <MainV2 />
+      </VisualizerProvider>
+    );
+  }
 
   if (path === "/admin/login") {
     return (

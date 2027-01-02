@@ -457,6 +457,10 @@ export function getAnswerStats(): Promise<AnswerStats> {
   return requestJson("/api/admin/stats", withAuth(), parseAnswerStats);
 }
 
+export function getPublicStats(): Promise<AnswerStats> {
+  return requestJson("/api/public/stats", undefined, parseAnswerStats);
+}
+
 function parseActivityLogList(data: unknown): ActivityLogList {
   if (
     !isRecord(data) ||

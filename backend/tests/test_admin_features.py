@@ -236,6 +236,22 @@ def test_admin_activity_logs_are_paginated_newest_first():
     assert page2.json()["items"][0]["action"] == "GET /api/admin/qa"
 
 
+def test_public_stats_requires_no_auth():
+    analytics = MagicMock()
+    analytics.get_stats.return_value = {
+        "confident_count": 5,
+        "unsure_count": 2,
+        "total_count": 7,
+        "updated_at": datetime.now(UTC),
+    }
+    app = _make_app(analytics=analytics)
+    client = TestClient(app)
+
+    response = client.get("/api/public/stats")
+    assert response.status_code == 200
+    assert response.json()["total_count"] == 7
+
+
 def test_admin_delete_user_is_superadmin_only_and_protects_superadmin():
     users = MagicMock()
     users.get_by_id.return_value = {
