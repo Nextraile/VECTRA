@@ -44,3 +44,36 @@ def write_admin_audit(
                 handle.write(line + "\n")
     except Exception:
         logger.exception("Failed to write admin audit log")
+
+
+def read_admin_audit_logs(
+    page: int = 1,
+    page_size: int = 20,
+) -> tuple[list[dict], int]:
+    """Read newest-first paginated admin audit events from the log file."""
+    if page < 1:
+        raise ValueError("page harus lebih besar dari nol.")
+    if not 1 <= page_size <= 100:
+        raise ValueError("page_size harus antara 1 dan 100.")
+
+    path = settings.ADMIN_AUDIT_LOG_PATH
+    if not path.is_file():
+        return [], 0
+
+    events: list[dict] = []
+    with _lock:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    for line in lines:
+        if not line.strip():
+            continue
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(event, dict):
+            events.append(event)
+
+    events.reverse()
+    total = len(events)
+    start = (page - 1) * page_size
+    return events[start : start + page_size], total

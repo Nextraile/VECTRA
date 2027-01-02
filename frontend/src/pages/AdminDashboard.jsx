@@ -7,6 +7,7 @@ import {
   deleteAdminUser,
   deleteQA,
   getAnswerStats,
+  listActivityLogs,
   listAdminUsers,
   listQA,
   listQuestions,
@@ -51,11 +52,21 @@ export default function AdminDashboard({ onLogout }) {
     page_size: 10,
   });
   const [qaPage, setQaPage] = useState(1);
+  const [qaSearch, setQaSearch] = useState("");
+  const [qaSortBy, setQaSortBy] = useState("question");
+  const [qaSortOrder, setQaSortOrder] = useState("asc");
   const [form, setForm] = useState(emptyQAForm());
   const [editingId, setEditingId] = useState(null);
   const [questionFilter, setQuestionFilter] = useState("");
   const [questionPage, setQuestionPage] = useState(1);
   const [questionData, setQuestionData] = useState({
+    items: [],
+    total: 0,
+    page: 1,
+    page_size: 10,
+  });
+  const [activityPage, setActivityPage] = useState(1);
+  const [activityData, setActivityData] = useState({
     items: [],
     total: 0,
     page: 1,
@@ -76,8 +87,17 @@ export default function AdminDashboard({ onLogout }) {
     setStats(await getAnswerStats());
   };
 
-  const refreshQA = async (page = qaPage) => {
-    setQaData(await listQA(page, 10));
+  const refreshQA = async (
+    page = qaPage,
+    search = qaSearch,
+    sortBy = qaSortBy,
+    sortOrder = qaSortOrder
+  ) => {
+    setQaData(await listQA(page, 10, search, sortBy, sortOrder));
+  };
+
+  const refreshActivity = async (page = activityPage) => {
+    setActivityData(await listActivityLogs(page, 10));
   };
 
   const refreshQuestions = async (
@@ -114,11 +134,21 @@ export default function AdminDashboard({ onLogout }) {
   }, []);
 
   useEffect(() => {
+    const timer = setTimeout(() => {
+      run(async () => {
+        await refreshQA(qaPage, qaSearch, qaSortBy, qaSortOrder);
+      });
+    }, qaSearch ? 250 : 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [qaPage, qaSearch, qaSortBy, qaSortOrder]);
+
+  useEffect(() => {
     run(async () => {
-      await refreshQA(qaPage);
+      await refreshActivity(activityPage);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [qaPage]);
+  }, [activityPage]);
 
   useEffect(() => {
     run(async () => {
@@ -155,6 +185,7 @@ export default function AdminDashboard({ onLogout }) {
       setEditingId(null);
       await refreshQA(qaPage);
       await refreshStats();
+      await refreshActivity(activityPage);
     }, editingId ? "Q&A diperbarui." : "Q&A ditambahkan.");
   };
 
@@ -192,6 +223,7 @@ export default function AdminDashboard({ onLogout }) {
     run(async () => {
       await deleteQA(item.id);
       await refreshQA(qaPage);
+      await refreshActivity(activityPage);
     }, "Q&A dihapus.");
   };
 
@@ -201,6 +233,7 @@ export default function AdminDashboard({ onLogout }) {
       await createAdminUser(newAdmin);
       setNewAdmin({ username: "", email: "", password: "" });
       await refreshUsers();
+      await refreshActivity(activityPage);
     }, "Akun admin dibuat.");
   };
 
@@ -209,6 +242,7 @@ export default function AdminDashboard({ onLogout }) {
     run(async () => {
       await deleteAdminUser(user.id);
       await refreshUsers();
+      await refreshActivity(activityPage);
     }, "Akun admin dihapus.");
   };
 
@@ -216,6 +250,7 @@ export default function AdminDashboard({ onLogout }) {
     if (!window.confirm("Bersihkan semua cache jawaban?")) return;
     run(async () => {
       await clearAnswerCache();
+      await refreshActivity(activityPage);
     }, "Cache jawaban dibersihkan.");
   };
 
@@ -223,6 +258,10 @@ export default function AdminDashboard({ onLogout }) {
   const questionTotalPages = Math.max(
     1,
     Math.ceil(questionData.total / questionData.page_size)
+  );
+  const activityTotalPages = Math.max(
+    1,
+    Math.ceil(activityData.total / activityData.page_size)
   );
 
   return (
@@ -272,6 +311,42 @@ export default function AdminDashboard({ onLogout }) {
 
       <section className="admin-dash__section">
         <h2>Q&A CRUD</h2>
+        <div className="admin-dash__toolbar">
+          <input
+            type="search"
+            placeholder="Search question or answer..."
+            value={qaSearch}
+            onChange={(e) => {
+              setQaSearch(e.target.value);
+              setQaPage(1);
+            }}
+            aria-label="Search Q&A"
+          />
+          <select
+            value={qaSortBy}
+            onChange={(e) => {
+              setQaSortBy(e.target.value);
+              setQaPage(1);
+            }}
+            aria-label="Sort Q&A by"
+          >
+            <option value="question">Sort: Question</option>
+            <option value="answers">Sort: Answer</option>
+            <option value="source">Sort: Source</option>
+            <option value="id">Sort: ID</option>
+          </select>
+          <select
+            value={qaSortOrder}
+            onChange={(e) => {
+              setQaSortOrder(e.target.value);
+              setQaPage(1);
+            }}
+            aria-label="Sort order"
+          >
+            <option value="asc">Ascending</option>
+            <option value="desc">Descending</option>
+          </select>
+        </div>
         <form className="admin-dash__form" onSubmit={submitQA}>
           <div className="admin-dash__field">
             <label htmlFor="qa-question">Question</label>
@@ -466,6 +541,74 @@ export default function AdminDashboard({ onLogout }) {
             type="button"
             disabled={busy || questionPage >= questionTotalPages}
             onClick={() => setQuestionPage((page) => page + 1)}
+          >
+            Next
+          </button>
+        </div>
+      </section>
+
+      <section className="admin-dash__section">
+        <div className="admin-dash__section-head">
+          <h2>Admin Activity Logs</h2>
+          <button
+            type="button"
+            onClick={() => run(async () => refreshActivity(activityPage))}
+            disabled={busy}
+          >
+            Refresh
+          </button>
+        </div>
+        <div className="admin-dash__table-wrap">
+          <table className="admin-dash__table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Actor</th>
+                <th>Role</th>
+                <th>Action</th>
+                <th>Status</th>
+                <th>IP</th>
+                <th>Detail</th>
+              </tr>
+            </thead>
+            <tbody>
+              {activityData.items.map((item, index) => (
+                <tr key={`${item.timestamp}-${index}`}>
+                  <td>{formatDate(item.timestamp)}</td>
+                  <td>{item.actor}</td>
+                  <td>{item.role || "-"}</td>
+                  <td>{item.action}</td>
+                  <td>{item.status}</td>
+                  <td>{item.ip || "-"}</td>
+                  <td>{item.detail || "-"}</td>
+                </tr>
+              ))}
+              {activityData.items.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="muted">
+                    No admin activity yet.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        <div className="admin-dash__pager">
+          <button
+            type="button"
+            disabled={busy || activityPage <= 1}
+            onClick={() => setActivityPage((page) => page - 1)}
+          >
+            Previous
+          </button>
+          <span>
+            Page {activityData.page} / {activityTotalPages} ·{" "}
+            {activityData.total} events
+          </span>
+          <button
+            type="button"
+            disabled={busy || activityPage >= activityTotalPages}
+            onClick={() => setActivityPage((page) => page + 1)}
           >
             Next
           </button>

@@ -165,6 +165,75 @@ def test_admin_questions_and_stats():
     assert stats.json()["total_count"] == 4
 
 
+def test_admin_qa_search_and_sort():
+    retriever = MagicMock()
+    retriever.list_documents.return_value = ([], 0)
+    app = _make_app(retriever=retriever)
+    client = TestClient(app)
+
+    response = client.get(
+        "/api/admin/qa?page=2&page_size=10&search=podcast&sort_by=answers&sort_order=desc",
+        headers=_auth(),
+    )
+    assert response.status_code == 200
+    retriever.list_documents.assert_called_once_with(
+        10,
+        10,
+        "podcast",
+        "answers",
+        "desc",
+    )
+
+
+def test_admin_activity_logs_are_paginated_newest_first():
+    path = settings.ADMIN_AUDIT_LOG_PATH
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        "\n".join(
+            [
+                json.dumps(
+                    {
+                        "timestamp": "2027-01-02T00:00:00+00:00",
+                        "actor": "admin1",
+                        "role": "admin",
+                        "action": "GET /api/admin/qa",
+                        "status": 200,
+                        "ip": "127.0.0.1",
+                        "detail": None,
+                    }
+                ),
+                json.dumps(
+                    {
+                        "timestamp": "2027-01-02T00:00:01+00:00",
+                        "actor": "superadmin",
+                        "role": "superadmin",
+                        "action": "POST /api/login",
+                        "status": 200,
+                        "ip": "127.0.0.1",
+                        "detail": "login success",
+                    }
+                ),
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    app = _make_app()
+    client = TestClient(app)
+    response = client.get("/api/admin/activity?page=1&page_size=10", headers=_auth())
+    assert response.status_code == 200
+    body = response.json()
+    assert body["total"] == 2
+    assert body["items"][0]["action"] == "POST /api/login"
+    assert body["items"][1]["action"] == "GET /api/admin/qa"
+
+    page2 = client.get("/api/admin/activity?page=2&page_size=1", headers=_auth())
+    assert page2.status_code == 200
+    assert page2.json()["total"] == 2
+    assert page2.json()["items"][0]["action"] == "GET /api/admin/qa"
+
+
 def test_admin_delete_user_is_superadmin_only_and_protects_superadmin():
     users = MagicMock()
     users.get_by_id.return_value = {

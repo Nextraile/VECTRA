@@ -414,7 +414,10 @@ Returns `access_token`, `token_type`, `user_id`, `username`, and `role`.
 
 ### Q&A CRUD (Chroma source of truth)
 
-- **GET** `/api/admin/qa?page=1&page_size=20` — paginated list of entries
+- **GET** `/api/admin/qa?page=1&page_size=20&search=podcast&sort_by=question&sort_order=asc` — paginated list of entries
+  - `search`: optional case-insensitive substring match on question or answer
+  - `sort_by`: `question` (default), `answers`, `source`, `id`
+  - `sort_order`: `asc` (default) or `desc`
 - **GET** `/api/admin/qa/{id}` — fetch one entry
 - **POST** `/api/admin/qa` — create entry (`question`, `answers`, optional `image`, optional `link` array); generates a UUID ID and embeds it
 - **PUT** `/api/admin/qa/{id}` — update and re-embed an entry
@@ -431,6 +434,7 @@ Chroma row IDs are UUIDs; existing legacy `qa-N` IDs are migrated with
 
 - **GET** `/api/admin/questions?confidence=unsure&page=1&page_size=20` — paginated question logs; `confidence` filter is optional (`confident` or `unsure`)
 - **GET** `/api/admin/stats` — `confident_count`, `unsure_count`, `total_count`, `updated_at`
+- **GET** `/api/admin/activity?page=1&page_size=20` — newest-first admin/superadmin activity log entries
 
 Every successful `/api/answer` response is logged to `question_logs` (exact
 duplicate question strings are ignored via a unique constraint) and increments

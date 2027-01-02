@@ -186,3 +186,26 @@ class AnswerStatsResponse(BaseModel):
     unsure_count: int
     total_count: int
     updated_at: datetime | None = None
+
+
+class AdminActivityLogResponse(BaseModel):
+    """
+    One admin/superadmin audit event.
+    """
+    timestamp: str
+    actor: str
+    role: str | None = None
+    action: str
+    status: int
+    ip: str | None = None
+    detail: str | None = None
+
+
+class AdminActivityLogListResponse(BaseModel):
+    """
+    Paginated admin activity log.
+    """
+    items: list[AdminActivityLogResponse]
+    total: int
+    page: int
+    page_size: int

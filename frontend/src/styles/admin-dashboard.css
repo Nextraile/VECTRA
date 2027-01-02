@@ -131,6 +131,27 @@
   margin: 0;
 }
 
+.admin-dash__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.admin-dash__toolbar input,
+.admin-dash__toolbar select {
+  border: 1px solid #b9c6da;
+  border-radius: 6px;
+  padding: 8px;
+  font: inherit;
+  background: #fff;
+  color: inherit;
+}
+
+.admin-dash__toolbar input {
+  flex: 1 1 240px;
+}
+
 .admin-dash__form {
   display: grid;
   gap: 10px;

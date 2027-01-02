@@ -27,7 +27,7 @@ from fastapi.responses import FileResponse
 from starlette.concurrency import run_in_threadpool
 
 from common.config import settings
-from service.audit import write_admin_audit
+from service.audit import read_admin_audit_logs, write_admin_audit
 from service.auth import (
     create_access_token,
     hash_password,
@@ -39,6 +39,8 @@ from service.llm import AssistantResponse
 from service.messages import UNSURE_NO_DOCUMENTS
 from service.qa_schema import QARecord
 from service.schemas import (
+    AdminActivityLogListResponse,
+    AdminActivityLogResponse,
     AdminCreateRequest,
     AdminUserDeleteResponse,
     AdminUserResponse,
@@ -553,14 +555,20 @@ async def admin_list_qa(
     _user: Annotated[dict, Depends(require_admin)],
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
+    search: str | None = Query(None, max_length=200),
+    sort_by: Literal["question", "answers", "source", "id"] = Query("question"),
+    sort_order: Literal["asc", "desc"] = Query("asc"),
 ):
-    """List knowledge-base entries with pagination."""
+    """List knowledge-base entries with pagination, search, and sorting."""
     retriever = request.app.state.retriever_service
     try:
         rows, total = await run_in_threadpool(
             retriever.list_documents,
             page_size,
             (page - 1) * page_size,
+            search,
+            sort_by,
+            sort_order,
         )
     except Exception as exc:
         logger.exception("Failed to list QA entries")
@@ -836,3 +844,31 @@ async def admin_stats(
             detail="Gagal mengambil statistik.",
         ) from exc
     return AnswerStatsResponse(**stats)
+
+
+@router.get("/api/admin/activity", response_model=AdminActivityLogListResponse)
+async def admin_activity_logs(
+    _user: Annotated[dict, Depends(require_admin)],
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+):
+    """Return newest-first admin/superadmin activity log entries."""
+    try:
+        rows, total = await run_in_threadpool(
+            read_admin_audit_logs,
+            page,
+            page_size,
+        )
+    except Exception as exc:
+        logger.exception("Failed to read admin activity logs")
+        raise HTTPException(
+            status_code=500,
+            detail="Gagal mengambil log aktivitas admin.",
+        ) from exc
+
+    return AdminActivityLogListResponse(
+        items=[AdminActivityLogResponse(**row) for row in rows],
+        total=total,
+        page=page,
+        page_size=page_size,
+    )

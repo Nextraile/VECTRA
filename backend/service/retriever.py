@@ -237,17 +237,21 @@ class RetrieverService:
             "metadata": metadata or {},
         }
 
-    def list_documents(self, limit: int = 20, offset: int = 0) -> tuple[list[dict], int]:
-        """Return a page of raw Chroma rows and the total collection count."""
-        total = self.collection.count()
-        if total == 0 or offset >= total:
-            return [], total
+    def list_documents(
+        self,
+        limit: int = 20,
+        offset: int = 0,
+        search: str | None = None,
+        sort_by: str = "question",
+        sort_order: str = "asc",
+    ) -> tuple[list[dict], int]:
+        """Return a filtered, sorted page of Chroma rows and the filtered count."""
+        if sort_by not in ("question", "answers", "source", "id"):
+            raise ValueError("sort_by tidak didukung.")
+        if sort_order not in ("asc", "desc"):
+            raise ValueError("sort_order harus 'asc' atau 'desc'.")
 
-        result = self.collection.get(
-            limit=limit,
-            offset=offset,
-            include=["documents", "metadatas"],
-        )
+        result = self.collection.get(include=["documents", "metadatas"])
         ids = result.get("ids") or []
         documents = result.get("documents") or []
         metadatas = result.get("metadatas") or []
@@ -258,7 +262,42 @@ class RetrieverService:
                 ids, documents, metadatas, strict=True
             )
         ]
-        return items, total
+
+        needle = (search or "").strip().casefold()
+        if needle:
+            items = [
+                item
+                for item in items
+                if needle in (item["document"] or "").casefold()
+                or needle
+                in str(
+                    item["metadata"].get("answers")
+                    or item["metadata"].get("answer")
+                    or ""
+                ).casefold()
+            ]
+
+        total = len(items)
+
+        if sort_by == "id":
+            key = lambda item: item["id"].casefold()
+        elif sort_by == "answers":
+            key = lambda item: str(
+                item["metadata"].get("answers")
+                or item["metadata"].get("answer")
+                or ""
+            ).casefold()
+        elif sort_by == "source":
+            key = lambda item: str(
+                item["metadata"].get("source") or ""
+            ).casefold()
+        else:
+            key = lambda item: str(
+                item["metadata"].get("question") or item["document"] or ""
+            ).casefold()
+
+        items.sort(key=key, reverse=sort_order == "desc")
+        return items[offset : offset + limit], total
 
     def get_document(self, document_id: str) -> dict | None:
         """Fetch one Chroma row by ID, or return None when missing."""

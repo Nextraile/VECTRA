@@ -246,6 +246,23 @@ export interface AnswerStats {
   updated_at: string | null;
 }
 
+export interface ActivityLog {
+  timestamp: string;
+  actor: string;
+  role: string | null;
+  action: string;
+  status: number;
+  ip: string | null;
+  detail: string | null;
+}
+
+export interface ActivityLogList {
+  items: ActivityLog[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
 function parseQAEntry(value: unknown): QAEntry {
   if (
     !isRecord(value) ||
@@ -353,9 +370,22 @@ function parseAdminUser(data: unknown): AdminUser {
   };
 }
 
-export function listQA(page = 1, pageSize = 20): Promise<QAList> {
+export function listQA(
+  page = 1,
+  pageSize = 20,
+  search = "",
+  sortBy = "question",
+  sortOrder = "asc"
+): Promise<QAList> {
+  const params = new URLSearchParams({
+    page: String(page),
+    page_size: String(pageSize),
+    sort_by: sortBy,
+    sort_order: sortOrder,
+  });
+  if (search.trim()) params.set("search", search.trim());
   return requestJson(
-    `/api/admin/qa?page=${page}&page_size=${pageSize}`,
+    `/api/admin/qa?${params.toString()}`,
     withAuth(),
     parseQAList
   );
@@ -421,6 +451,58 @@ export function listQuestions(
 
 export function getAnswerStats(): Promise<AnswerStats> {
   return requestJson("/api/admin/stats", withAuth(), parseAnswerStats);
+}
+
+function parseActivityLogList(data: unknown): ActivityLogList {
+  if (
+    !isRecord(data) ||
+    !Array.isArray(data.items) ||
+    typeof data.total !== "number" ||
+    typeof data.page !== "number" ||
+    typeof data.page_size !== "number"
+  ) {
+    throw new Error("Invalid admin activity log from server.");
+  }
+  return {
+    items: data.items.map((item) => {
+      if (
+        !isRecord(item) ||
+        typeof item.timestamp !== "string" ||
+        typeof item.actor !== "string" ||
+        typeof item.action !== "string" ||
+        typeof item.status !== "number"
+      ) {
+        throw new Error("Invalid admin activity entry from server.");
+      }
+      return {
+        timestamp: item.timestamp,
+        actor: item.actor,
+        role: typeof item.role === "string" ? item.role : null,
+        action: item.action,
+        status: item.status,
+        ip: typeof item.ip === "string" ? item.ip : null,
+        detail: typeof item.detail === "string" ? item.detail : null,
+      };
+    }),
+    total: data.total,
+    page: data.page,
+    page_size: data.page_size,
+  };
+}
+
+export function listActivityLogs(
+  page = 1,
+  pageSize = 20
+): Promise<ActivityLogList> {
+  const params = new URLSearchParams({
+    page: String(page),
+    page_size: String(pageSize),
+  });
+  return requestJson(
+    `/api/admin/activity?${params.toString()}`,
+    withAuth(),
+    parseActivityLogList
+  );
 }
 
 export function createAdminUser(payload: {
