@@ -55,7 +55,12 @@ def test_load_qa_builds_documents_and_metadata(tmp_path):
         {"question": "Where is X?", "answers": "X is here.", "source": "qa.csv"},
         {"question": "Where is Y?", "answers": "Y is here.", "source": "qa.csv"},
     ]
-    assert args[2] == ["qa-0", "qa-1"]
+    assert len(args[2]) == 2
+    assert len(set(args[2])) == 2
+    assert all(
+        __import__("uuid").UUID(value).version == 4
+        for value in args[2]
+    )
     assert retriever.add_documents.call_args.kwargs == {"batch_size": 1}
 
 

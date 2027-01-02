@@ -79,6 +79,10 @@ def _read_path(name: str, default: str) -> Path:
 
 # Resolve once at import time, like every other setting in this module.
 _DEFAULT_CHROMA_PATH = _read_path("CHROMA_PATH", "data/chroma")
+_DEFAULT_ADMIN_AUDIT_LOG_PATH = _read_path(
+    "ADMIN_AUDIT_LOG_PATH",
+    "data/logs/admin_actions.log",
+)
 
 
 @dataclass(frozen=True)
@@ -133,6 +137,7 @@ class Settings:
     DATABASE_PASSWORD: str = os.getenv("DATABASE_PASSWORD", "")
     JWT_SECRET: str = os.getenv("JWT_SECRET", "")
     JWT_TTL_SECONDS: int = _read_int("JWT_TTL_SECONDS", 3600)
+    ADMIN_AUDIT_LOG_PATH: Path = _DEFAULT_ADMIN_AUDIT_LOG_PATH
 
     def validate(self) -> None:
         """

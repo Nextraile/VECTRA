@@ -5,6 +5,7 @@ These models provide validation, aliases, and the JSON response contract shared
 by the FastAPI routes and tests.
 """
 
+from datetime import datetime
 from typing import Literal
 
 from pydantic import AliasChoices, BaseModel, Field, field_validator
@@ -110,3 +111,71 @@ class AdminUserResponse(BaseModel):
     username: str
     email: str
     role: Literal["admin", "superadmin"]
+
+
+class AdminUserDeleteResponse(BaseModel):
+    """
+    Result of deleting an administrator account.
+    """
+    deleted: bool
+    id: int
+
+
+class QAEntryResponse(BaseModel):
+    """
+    A knowledge-base entry as managed by administrators.
+    """
+    id: str
+    question: str
+    answers: str
+    image: str | None = None
+    link: list[str] = Field(default_factory=list)
+    source: str | None = None
+
+
+class QAListResponse(BaseModel):
+    """
+    Paginated list of knowledge-base entries.
+    """
+    items: list[QAEntryResponse]
+    total: int
+    page: int
+    page_size: int
+
+
+class QADeleteResponse(BaseModel):
+    """
+    Result of deleting a knowledge-base entry.
+    """
+    deleted: bool
+    id: str
+
+
+class QuestionLogResponse(BaseModel):
+    """
+    One recorded user question and its answer confidence.
+    """
+    id: int
+    question: str
+    confidence: Literal["confident", "unsure"]
+    created_at: datetime
+
+
+class QuestionLogListResponse(BaseModel):
+    """
+    Paginated list of recorded user questions.
+    """
+    items: list[QuestionLogResponse]
+    total: int
+    page: int
+    page_size: int
+
+
+class AnswerStatsResponse(BaseModel):
+    """
+    Aggregate answer counters.
+    """
+    confident_count: int
+    unsure_count: int
+    total_count: int
+    updated_at: datetime | None = None

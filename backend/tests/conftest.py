@@ -15,7 +15,10 @@ import tempfile
 # keep `GEMINI_API_KEY=""` and settings validation would still fail.
 os.environ["GEMINI_API_KEY"] = os.environ.get("GEMINI_API_KEY") or "test-gemini-api-key"
 os.environ["JWT_SECRET"] = os.environ.get("JWT_SECRET") or "test-jwt-secret"
+os.environ["ANSWER_CACHE_INVALIDATE_TOKEN"] = ""
 
 _test_chroma_path = tempfile.mkdtemp(prefix="vectra-test-chroma-")
 os.environ["CHROMA_PATH"] = _test_chroma_path
+_test_audit_path = os.path.join(_test_chroma_path, "admin_actions.log")
+os.environ["ADMIN_AUDIT_LOG_PATH"] = _test_audit_path
 atexit.register(shutil.rmtree, _test_chroma_path, ignore_errors=True)

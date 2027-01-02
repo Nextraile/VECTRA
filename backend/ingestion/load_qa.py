@@ -7,6 +7,7 @@ documents and metadata, and optionally resets the existing collection first.
 
 import argparse
 import csv
+import uuid
 from pathlib import Path
 
 from common.config import BACKEND_DIR
@@ -115,7 +116,7 @@ def load_qa(
 
     documents = [record.question for record in rows]
     metadatas = [record.to_chroma_metadata() for record in rows]
-    ids = [f"qa-{index}" for index in range(len(rows))]
+    ids = [str(uuid.uuid4()) for _ in rows]
 
     retriever.add_documents(
         documents,

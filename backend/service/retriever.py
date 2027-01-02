@@ -228,3 +228,91 @@ class RetrieverService:
                 documents=documents[start:end],
                 metadatas=metadatas[start:end],
             )
+
+    @staticmethod
+    def _row(row_id: str, document: str | None, metadata: dict | None) -> dict:
+        return {
+            "id": str(row_id),
+            "document": document or "",
+            "metadata": metadata or {},
+        }
+
+    def list_documents(self, limit: int = 20, offset: int = 0) -> tuple[list[dict], int]:
+        """Return a page of raw Chroma rows and the total collection count."""
+        total = self.collection.count()
+        if total == 0 or offset >= total:
+            return [], total
+
+        result = self.collection.get(
+            limit=limit,
+            offset=offset,
+            include=["documents", "metadatas"],
+        )
+        ids = result.get("ids") or []
+        documents = result.get("documents") or []
+        metadatas = result.get("metadatas") or []
+
+        items = [
+            self._row(row_id, document, metadata)
+            for row_id, document, metadata in zip(
+                ids, documents, metadatas, strict=True
+            )
+        ]
+        return items, total
+
+    def get_document(self, document_id: str) -> dict | None:
+        """Fetch one Chroma row by ID, or return None when missing."""
+        result = self.collection.get(
+            ids=[document_id],
+            include=["documents", "metadatas"],
+        )
+        ids = result.get("ids") or []
+        if not ids:
+            return None
+
+        documents = result.get("documents") or [""]
+        metadatas = result.get("metadatas") or [{}]
+        return self._row(ids[0], documents[0], metadatas[0])
+
+    def find_by_question(self, question: str) -> list[dict]:
+        """Find rows whose metadata question exactly matches."""
+        result = self.collection.get(
+            where={"question": question},
+            include=["documents", "metadatas"],
+        )
+        ids = result.get("ids") or []
+        documents = result.get("documents") or []
+        metadatas = result.get("metadatas") or []
+        return [
+            self._row(row_id, document, metadata)
+            for row_id, document, metadata in zip(
+                ids, documents, metadatas, strict=True
+            )
+        ]
+
+    def upsert_document(self, document_id: str, record) -> None:
+        """Create (or replace) a Chroma row, embedding its question."""
+        self.collection.upsert(
+            ids=[document_id],
+            documents=[record.question],
+            metadatas=[record.to_chroma_metadata()],
+        )
+
+    def update_document(self, document_id: str, record) -> None:
+        """Update an existing Chroma row in place."""
+        self.collection.update(
+            ids=[document_id],
+            documents=[record.question],
+            metadatas=[record.to_chroma_metadata()],
+        )
+
+    def delete_document(self, document_id: str) -> bool:
+        """Delete a Chroma row; return False when it did not exist."""
+        existing = self.collection.get(
+            ids=[document_id],
+            include=["documents"],
+        )
+        if not (existing.get("ids") or []):
+            return False
+        self.collection.delete(ids=[document_id])
+        return True

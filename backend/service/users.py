@@ -1,39 +1,24 @@
-"""
-PostgreSQL-backed storage for admin authentication only.
+"""PostgreSQL-backed storage for administrator accounts."""
 
-Q&A content and retrieval metadata continue to live in ChromaDB.
-The connection is opened lazily so application startup and the existing test
-suite do not require a running PostgreSQL instance.
-"""
-
-import psycopg2
 from psycopg2.extras import RealDictCursor
 
-from common.config import settings
+from service.database import database as default_database
 
 
 class UsersService:
-    def __init__(self):
-        self.conn = None
+    """Manage admin/superadmin accounts using the shared connection pool."""
 
-    def _get_conn(self):
-        if self.conn is None:
-            self.conn = psycopg2.connect(
-                dbname=settings.DATABASE_NAME,
-                user=settings.DATABASE_USER,
-                password=settings.DATABASE_PASSWORD,
-                host=settings.DATABASE_HOST,
-                port=settings.DATABASE_PORT,
-            )
-        return self.conn
+    def __init__(self, database=None):
+        self.database = database or default_database
 
     def close(self) -> None:
-        if self.conn is not None:
-            self.conn.close()
-            self.conn = None
+        self.database.close()
 
     def get_by_username(self, username: str) -> dict | None:
-        with self._get_conn().cursor(cursor_factory=RealDictCursor) as cur:
+        with (
+            self.database.connection() as conn,
+            conn.cursor(cursor_factory=RealDictCursor) as cur,
+        ):
             cur.execute(
                 "SELECT id, username, email, password_hash, role FROM users "
                 "WHERE username = %s",
@@ -43,7 +28,10 @@ class UsersService:
             return dict(row) if row is not None else None
 
     def get_by_email(self, email: str) -> dict | None:
-        with self._get_conn().cursor(cursor_factory=RealDictCursor) as cur:
+        with (
+            self.database.connection() as conn,
+            conn.cursor(cursor_factory=RealDictCursor) as cur,
+        ):
             cur.execute(
                 "SELECT id, username, email, password_hash, role FROM users "
                 "WHERE email = %s",
@@ -52,8 +40,23 @@ class UsersService:
             row = cur.fetchone()
             return dict(row) if row is not None else None
 
+    def get_by_id(self, user_id: int) -> dict | None:
+        with (
+            self.database.connection() as conn,
+            conn.cursor(cursor_factory=RealDictCursor) as cur,
+        ):
+            cur.execute(
+                "SELECT id, username, email, role FROM users WHERE id = %s",
+                (user_id,),
+            )
+            row = cur.fetchone()
+            return dict(row) if row is not None else None
+
     def list_users(self) -> list[dict]:
-        with self._get_conn().cursor(cursor_factory=RealDictCursor) as cur:
+        with (
+            self.database.connection() as conn,
+            conn.cursor(cursor_factory=RealDictCursor) as cur,
+        ):
             cur.execute(
                 "SELECT id, username, email, role, created_at FROM users "
                 "ORDER BY id"
@@ -66,15 +69,32 @@ class UsersService:
         email: str,
         password_hash: str,
         role: str = "admin",
-    ) -> dict:
-        conn = self._get_conn()
-        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+    ) -> dict | None:
+        """Insert an admin; return None when username/email already exists."""
+        with (
+            self.database.connection() as conn,
+            conn.cursor(cursor_factory=RealDictCursor) as cur,
+        ):
             cur.execute(
                 "INSERT INTO users (username, email, password_hash, role) "
                 "VALUES (%s, %s, %s, %s) "
+                "ON CONFLICT DO NOTHING "
                 "RETURNING id, username, email, role, created_at",
                 (username, email, password_hash, role),
             )
-            row = dict(cur.fetchone())
-        conn.commit()
-        return row
+            row = cur.fetchone()
+            return dict(row) if row is not None else None
+
+    def delete_admin(self, user_id: int) -> dict | None:
+        """Delete an admin account; superadmin accounts are never deleted."""
+        with (
+            self.database.connection() as conn,
+            conn.cursor(cursor_factory=RealDictCursor) as cur,
+        ):
+            cur.execute(
+                "DELETE FROM users WHERE id = %s AND role = 'admin' "
+                "RETURNING id, username, email, role",
+                (user_id,),
+            )
+            row = cur.fetchone()
+            return dict(row) if row is not None else None

@@ -8,7 +8,7 @@ remaining module creates HTTP middleware, routes, and the health endpoint.
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -16,7 +16,11 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from common.config import settings
+from service.analytics import AnalyticsService
+from service.audit import write_admin_audit
+from service.auth import decode_access_token
 from service.cache import AnswerCache
+from service.database import database
 from service.llm import LLMService
 from service.retriever import RetrieverService
 from service.routes import router
@@ -30,6 +34,7 @@ retriever_service = None
 llm_service = None
 answer_cache = None
 users_service = None
+analytics_service = None
 
 
 @asynccontextmanager
@@ -37,7 +42,7 @@ async def lifespan(app: FastAPI):
     """
     Initialize application services at startup and release references at shutdown.
     """
-    global retriever_service, llm_service, answer_cache, users_service
+    global retriever_service, llm_service, answer_cache, users_service, analytics_service
 
     try:
         settings.validate()
@@ -64,6 +69,8 @@ async def lifespan(app: FastAPI):
 
         users_service = UsersService()
         app.state.users_service = users_service
+        analytics_service = AnalyticsService()
+        app.state.analytics_service = analytics_service
 
         yield
     finally:
@@ -79,10 +86,10 @@ async def lifespan(app: FastAPI):
             retriever_service.client = None
         if answer_cache is not None:
             answer_cache.clear()
-        if users_service is not None:
-            users_service.close()
+        database.close()
         answer_cache = None
         users_service = None
+        analytics_service = None
         llm_service = None
         retriever_service = None
 
@@ -183,6 +190,80 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+def _request_ip(request: Request) -> str | None:
+    return request.client.host if request.client else None
+
+
+@app.middleware("http")
+async def admin_auth_and_audit_middleware(request: Request, call_next):
+    """Protect every /api/admin route and log admin actions to one file."""
+    path = request.url.path
+    if not path.startswith("/api/admin") or request.method == "OPTIONS":
+        return await call_next(request)
+
+    ip = _request_ip(request)
+    detail = request.url.query or None
+    auth_header = request.headers.get("authorization", "")
+    payload = None
+
+    if auth_header.lower().startswith("bearer "):
+        token = auth_header.split(" ", 1)[1].strip()
+        try:
+            payload = decode_access_token(token)
+        except HTTPException as exc:
+            write_admin_audit(
+                action=f"{request.method} {path}",
+                status=exc.status_code,
+                actor="anonymous",
+                role=None,
+                ip=ip,
+                detail=detail,
+            )
+            return JSONResponse(
+                status_code=exc.status_code,
+                content={"detail": exc.detail},
+            )
+
+    if payload is None:
+        write_admin_audit(
+            action=f"{request.method} {path}",
+            status=401,
+            actor="anonymous",
+            role=None,
+            ip=ip,
+            detail=detail,
+        )
+        return JSONResponse(
+            status_code=401,
+            content={"detail": "Autentikasi diperlukan."},
+        )
+
+    request.state.admin_user = payload
+    try:
+        response = await call_next(request)
+    except Exception:
+        write_admin_audit(
+            action=f"{request.method} {path}",
+            status=500,
+            actor=payload.get("username") or payload.get("sub"),
+            role=payload.get("role"),
+            ip=ip,
+            detail=detail,
+        )
+        raise
+
+    write_admin_audit(
+        action=f"{request.method} {path}",
+        status=response.status_code,
+        actor=payload.get("username") or payload.get("sub"),
+        role=payload.get("role"),
+        ip=ip,
+        detail=detail,
+    )
+    return response
+
 
 app.include_router(router)
 

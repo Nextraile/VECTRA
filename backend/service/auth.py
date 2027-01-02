@@ -31,7 +31,11 @@ def verify_password(password: str, password_hash: str) -> bool:
         return False
 
 
-def create_access_token(user_id: int, role: str) -> str:
+def create_access_token(
+    user_id: int,
+    role: str,
+    username: str | None = None,
+) -> str:
     now = datetime.now(UTC)
     payload: dict[str, Any] = {
         "sub": str(user_id),
@@ -39,6 +43,8 @@ def create_access_token(user_id: int, role: str) -> str:
         "iat": int(now.timestamp()),
         "exp": int((now + timedelta(seconds=settings.JWT_TTL_SECONDS)).timestamp()),
     }
+    if username:
+        payload["username"] = username
     return jwt.encode(payload, settings.JWT_SECRET, algorithm="HS256")
 
 
@@ -78,6 +84,18 @@ def get_current_user(
             detail="Autentikasi diperlukan.",
         )
     return decode_access_token(credentials.credentials)
+
+
+def require_admin(
+    user: Annotated[dict[str, Any], Depends(get_current_user)],
+) -> dict[str, Any]:
+    """Allow both admin and superadmin accounts."""
+    if user["role"] not in ("admin", "superadmin"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Hanya admin yang dapat melakukan tindakan ini.",
+        )
+    return user
 
 
 def require_superadmin(

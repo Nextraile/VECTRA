@@ -37,6 +37,7 @@ def _patched_pipeline(
         patch("service.main.tts_service") as mock_tts,
         patch("service.main.RetrieverService") as mock_retriever_class,
         patch("service.main.LLMService") as mock_llm_class,
+        patch("service.main.AnalyticsService"),
     ):
         mock_tts.synthesize.side_effect = synthesize
         mock_retriever_class.return_value = retriever

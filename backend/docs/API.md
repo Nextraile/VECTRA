@@ -389,3 +389,47 @@ configurable through the environment:
 | `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated list of allowed browser origins |
 | `MAX_AUDIO_SIZE` | `10485760` | Maximum upload size in bytes (10 MB) |
 | `MAX_CHUNK_SIZE` | `1048576` | Upload read chunk size in bytes (1 MB) |
+| `ADMIN_AUDIT_LOG_PATH` | `data/logs/admin_actions.log` | Single append-only JSON-lines audit log for admin/superadmin actions |
+
+## Admin Authentication and Protected Endpoints
+
+All `/api/admin/*` routes require a Bearer JWT from `POST /api/login` and are
+also guarded by the HTTP middleware. `require_admin` allows `admin` and
+`superadmin`; user-management routes require `superadmin`.
+
+### Login
+
+**POST** `/api/login`
+
+```json
+{"username": "superadmin", "password": "..."}
+```
+
+Returns `access_token`, `token_type`, `user_id`, `username`, and `role`.
+
+### Admin users (superadmin only)
+
+- **GET** `/api/admin/users` — list admin accounts
+- **POST** `/api/admin/users` — create an admin account (`username`, `email`, `password`, optional `role` = `admin`)
+- **DELETE** `/api/admin/users/{user_id}` — delete an admin account; superadmin accounts are protected (403)
+
+### Q&A CRUD (Chroma source of truth)
+
+- **GET** `/api/admin/qa?page=1&page_size=20` — paginated list of entries
+- **GET** `/api/admin/qa/{id}` — fetch one entry
+- **POST** `/api/admin/qa` — create entry (`question`, `answers`, optional `image`, optional `link` array); generates a UUID ID and embeds it
+- **PUT** `/api/admin/qa/{id}` — update and re-embed an entry
+- **DELETE** `/api/admin/qa/{id}` — delete an entry
+
+CRUD changes clear the in-memory answer cache. Duplicate questions return 409.
+Chroma row IDs are UUIDs; existing legacy `qa-N` IDs are migrated with
+`python -m ingestion.migrate_ids`.
+
+### Question logs and stats
+
+- **GET** `/api/admin/questions?confidence=unsure&page=1&page_size=20` — paginated question logs; `confidence` filter is optional (`confident` or `unsure`)
+- **GET** `/api/admin/stats` — `confident_count`, `unsure_count`, `total_count`, `updated_at`
+
+Every successful `/api/answer` response is logged to `question_logs` (exact
+duplicate question strings are ignored via a unique constraint) and increments
+`answer_stats`; cached responses also count.
