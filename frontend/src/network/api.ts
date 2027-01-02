@@ -48,6 +48,10 @@ function parseReference(value: unknown): Reference {
     question: value.question,
     answer: value.answer,
     source: value.source,
+    image: typeof value.image === "string" ? value.image : null,
+    link: Array.isArray(value.link)
+      ? value.link.filter((item): item is string => typeof item === "string")
+      : [],
   };
 }
 
@@ -461,6 +465,21 @@ export function clearAnswerCache(): Promise<{ deleted: boolean }> {
         throw new Error("Invalid cache clear response from server.");
       }
       return { deleted: data.deleted };
+    }
+  );
+}
+
+export function uploadQAImage(file: File): Promise<{ url: string }> {
+  const formData = new FormData();
+  formData.append("file", file);
+  return requestJson(
+    "/api/admin/qa/image",
+    withAuth({ method: "POST", body: formData }),
+    (data) => {
+      if (!isRecord(data) || typeof data.url !== "string") {
+        throw new Error("Invalid image upload response from server.");
+      }
+      return { url: data.url };
     }
   );
 }

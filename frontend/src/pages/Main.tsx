@@ -28,11 +28,15 @@ const DEBUG_REFERENCES: Reference[] = [
     question: "Di mana ruang podcast?",
     answer: "Ruang podcast berada di Lantai 1.",
     source: "qa.csv",
+    image: null,
+    link: [],
   },
   {
     question: "Jam buka perpustakaan?",
     answer: "Buka 08.00-16.00.",
     source: "qa.csv",
+    image: null,
+    link: [],
   },
 ];
 

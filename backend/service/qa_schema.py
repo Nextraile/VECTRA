@@ -8,12 +8,26 @@ JSON string when stored in the collection.
 """
 
 import json
+from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, Field, field_validator
 
 LINK_SEPARATOR = "|"
 MAX_LINKS = 20
+IMAGE_URL_PREFIX = "/api/images/"
+
+
+def normalize_image_reference(value: str | None) -> str | None:
+    """Turn a bare CSV filename into the public image URL; keep URLs/absolute paths."""
+    if value is None:
+        return None
+    value = value.strip()
+    if not value:
+        return None
+    if value.startswith(("http://", "https://", "/")):
+        return value
+    return f"{IMAGE_URL_PREFIX}{Path(value).name}"
 
 
 class QARecord(BaseModel):
@@ -104,7 +118,7 @@ class QARecord(BaseModel):
         return cls(
             question=question,
             answers=answers,
-            image=(row.get("image") or "").strip() or None,
+            image=normalize_image_reference(row.get("image")),
             link=(row.get("link") or "").strip(),
             source=source,
         )

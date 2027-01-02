@@ -21,4 +21,5 @@ _test_chroma_path = tempfile.mkdtemp(prefix="vectra-test-chroma-")
 os.environ["CHROMA_PATH"] = _test_chroma_path
 _test_audit_path = os.path.join(_test_chroma_path, "admin_actions.log")
 os.environ["ADMIN_AUDIT_LOG_PATH"] = _test_audit_path
+os.environ["IMAGE_UPLOAD_DIR"] = os.path.join(_test_chroma_path, "images")
 atexit.register(shutil.rmtree, _test_chroma_path, ignore_errors=True)

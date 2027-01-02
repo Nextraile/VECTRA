@@ -173,6 +173,29 @@
   gap: 8px;
 }
 
+.admin-dash__image-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.admin-dash__image-preview img {
+  max-width: 220px;
+  max-height: 140px;
+  object-fit: contain;
+  border: 1px solid #dbe2ee;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.admin-dash__image-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .admin-dash__list {
   display: grid;
   gap: 10px;

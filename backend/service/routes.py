@@ -10,6 +10,7 @@ import logging
 import os
 import tempfile
 from contextlib import suppress
+from pathlib import Path
 from typing import Annotated, Literal
 from uuid import uuid4
 
@@ -22,6 +23,7 @@ from fastapi import (
     Request,
     UploadFile,
 )
+from fastapi.responses import FileResponse
 from starlette.concurrency import run_in_threadpool
 
 from common.config import settings
@@ -44,6 +46,7 @@ from service.schemas import (
     AnswerResponse,
     AnswerStatsResponse,
     CacheInvalidateResponse,
+    ImageUploadResponse,
     LoginRequest,
     LoginResponse,
     QADeleteResponse,
@@ -58,6 +61,14 @@ from service.stt import AudioValidationError
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
+
+IMAGE_CONTENT_TYPES = {
+    "image/jpeg": ".jpg",
+    "image/jpg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp",
+    "image/gif": ".gif",
+}
 
 
 def format_context(results: list[dict]) -> str:
@@ -381,6 +392,20 @@ async def clear_answer_cache(
     return CacheInvalidateResponse(deleted=deleted)
 
 
+@router.get("/api/images/{filename}")
+async def serve_qa_image(filename: str):
+    """Serve uploaded or bundled Q&A images from the backend data directory."""
+    if Path(filename).name != filename:
+        raise HTTPException(status_code=404, detail="Gambar tidak ditemukan.")
+
+    upload_dir = settings.IMAGE_UPLOAD_DIR.resolve()
+    image_path = (upload_dir / filename).resolve()
+    if image_path.parent != upload_dir or not image_path.is_file():
+        raise HTTPException(status_code=404, detail="Gambar tidak ditemukan.")
+
+    return FileResponse(image_path)
+
+
 # ==================== Admin authentication ====================
 
 @router.post("/api/login", response_model=LoginResponse)
@@ -575,6 +600,55 @@ async def admin_get_qa(
             detail="Entri QA tidak ditemukan.",
         )
     return _qa_response(row)
+
+
+@router.post(
+    "/api/admin/qa/image",
+    status_code=201,
+    response_model=ImageUploadResponse,
+)
+async def admin_upload_qa_image(
+    request: Request,
+    file: Annotated[UploadFile, File()],
+    _user: Annotated[dict, Depends(require_admin)],
+):
+    """Store an uploaded Q&A image and return its public API URL."""
+    content_type = (file.content_type or "").lower().split(";")[0].strip()
+    extension = IMAGE_CONTENT_TYPES.get(content_type)
+    if extension is None:
+        raise HTTPException(
+            status_code=415,
+            detail="Tipe berkas gambar tidak didukung. Gunakan JPEG, PNG, WEBP, atau GIF.",
+        )
+
+    image_bytes = bytearray()
+    while chunk := await file.read(settings.MAX_CHUNK_SIZE):
+        image_bytes.extend(chunk)
+        if len(image_bytes) > settings.MAX_IMAGE_SIZE:
+            raise HTTPException(
+                status_code=413,
+                detail=(
+                    "Berkas gambar terlalu besar. Ukuran maksimum adalah "
+                    f"{settings.MAX_IMAGE_SIZE / (1024 * 1024):.0f} MB."
+                ),
+            )
+
+    if not image_bytes:
+        raise HTTPException(status_code=400, detail="Berkas gambar kosong.")
+
+    settings.IMAGE_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    filename = f"{uuid4().hex}{extension}"
+    image_path = settings.IMAGE_UPLOAD_DIR / filename
+    try:
+        image_path.write_bytes(image_bytes)
+    except OSError as exc:
+        logger.exception("Failed to store QA image")
+        raise HTTPException(
+            status_code=500,
+            detail="Gagal menyimpan gambar.",
+        ) from exc
+
+    return ImageUploadResponse(url=f"/api/images/{filename}")
 
 
 @router.post(

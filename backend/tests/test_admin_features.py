@@ -328,6 +328,44 @@ def test_analytics_service_log_answer_and_queries():
     assert stats["total_count"] == 3
 
 
+def test_admin_image_upload_and_serve():
+    app = _make_app()
+    client = TestClient(app)
+    headers = _auth()
+
+    upload = client.post(
+        "/api/admin/qa/image",
+        headers=headers,
+        files={"file": ("photo.png", b"\x89PNG\r\n\x1a\nfake-image", "image/png")},
+    )
+    assert upload.status_code == 201
+    url = upload.json()["url"]
+    assert url.startswith("/api/images/")
+    assert url.endswith(".png")
+    filename = url.rsplit("/", 1)[1]
+    assert (settings.IMAGE_UPLOAD_DIR / filename).is_file()
+
+    served = client.get(url)
+    assert served.status_code == 200
+    assert served.content.startswith(b"\x89PNG")
+
+    denied = client.post(
+        "/api/admin/qa/image",
+        files={"file": ("photo.png", b"data", "image/png")},
+    )
+    assert denied.status_code == 401
+
+    wrong_type = client.post(
+        "/api/admin/qa/image",
+        headers=headers,
+        files={"file": ("notes.txt", b"hello", "text/plain")},
+    )
+    assert wrong_type.status_code == 415
+
+    traversal = client.get("/api/images/..%2Fsecret.png")
+    assert traversal.status_code == 404
+
+
 def test_audit_log_writes_one_json_line():
     path = settings.ADMIN_AUDIT_LOG_PATH
     path.parent.mkdir(parents=True, exist_ok=True)

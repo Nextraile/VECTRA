@@ -118,6 +118,27 @@ export default function ReferenceModal({
                 <p className="reference-modal__answer">
                   {reference.answer}
                 </p>
+
+                {reference.image && (
+                  <img
+                    className="reference-modal__image"
+                    src={reference.image}
+                    alt={`Gambar referensi: ${reference.question}`}
+                    loading="lazy"
+                  />
+                )}
+
+                {reference.link?.length > 0 && (
+                  <ul className="reference-modal__links">
+                    {reference.link.map((url, linkIndex) => (
+                      <li key={`${url}-${linkIndex}`}>
+                        <a href={url} target="_blank" rel="noreferrer">
+                          {url}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             </li>
           ))}

@@ -11,6 +11,7 @@ import {
   listQA,
   listQuestions,
   updateQA,
+  uploadQAImage,
 } from "@/network/api";
 import "@/styles/admin-dashboard.css";
 
@@ -67,6 +68,7 @@ export default function AdminDashboard({ onLogout }) {
     password: "",
   });
   const [busy, setBusy] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -154,6 +156,24 @@ export default function AdminDashboard({ onLogout }) {
       await refreshQA(qaPage);
       await refreshStats();
     }, editingId ? "Q&A diperbarui." : "Q&A ditambahkan.");
+  };
+
+  const handleImageUpload = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setUploadingImage(true);
+    setError("");
+    setNotice("");
+    try {
+      const result = await uploadQAImage(file);
+      setForm((prev) => ({ ...prev, image: result.url }));
+      setNotice("Gambar berhasil diunggah.");
+    } catch (err) {
+      setError(err?.message || String(err));
+    } finally {
+      setUploadingImage(false);
+      event.target.value = "";
+    }
   };
 
   const startEdit = (item) => {
@@ -274,13 +294,30 @@ export default function AdminDashboard({ onLogout }) {
             />
           </div>
           <div className="admin-dash__field">
-            <label htmlFor="qa-image">Image URL (optional)</label>
+            <label htmlFor="qa-image-file">Image upload (optional)</label>
             <input
-              id="qa-image"
-              type="url"
-              value={form.image}
-              onChange={(e) => setForm({ ...form, image: e.target.value })}
+              id="qa-image-file"
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              onChange={handleImageUpload}
+              disabled={busy || uploadingImage}
             />
+            {uploadingImage && <span className="muted small">Uploading...</span>}
+            {form.image && (
+              <div className="admin-dash__image-preview">
+                <img src={form.image} alt="Q&A preview" />
+                <div className="admin-dash__image-meta">
+                  <span className="muted small">{form.image}</span>
+                  <button
+                    type="button"
+                    onClick={() => setForm({ ...form, image: "" })}
+                    disabled={busy || uploadingImage}
+                  >
+                    Remove image
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
           <div className="admin-dash__field">
             <label htmlFor="qa-links">Links (one per line, optional)</label>

@@ -17,6 +17,8 @@ export interface Reference {
   question: string;
   answer: string;
   source: string;
+  image: string | null;
+  link: string[];
 }
 
 export interface AnswerResponse {

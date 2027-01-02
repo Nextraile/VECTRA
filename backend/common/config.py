@@ -83,6 +83,7 @@ _DEFAULT_ADMIN_AUDIT_LOG_PATH = _read_path(
     "ADMIN_AUDIT_LOG_PATH",
     "data/logs/admin_actions.log",
 )
+_DEFAULT_IMAGE_UPLOAD_DIR = _read_path("IMAGE_UPLOAD_DIR", "data/images")
 
 
 @dataclass(frozen=True)
@@ -138,6 +139,8 @@ class Settings:
     JWT_SECRET: str = os.getenv("JWT_SECRET", "")
     JWT_TTL_SECONDS: int = _read_int("JWT_TTL_SECONDS", 3600)
     ADMIN_AUDIT_LOG_PATH: Path = _DEFAULT_ADMIN_AUDIT_LOG_PATH
+    IMAGE_UPLOAD_DIR: Path = _DEFAULT_IMAGE_UPLOAD_DIR
+    MAX_IMAGE_SIZE: int = _read_int("MAX_IMAGE_SIZE", 5 * 1024 * 1024)
 
     def validate(self) -> None:
         """
@@ -166,6 +169,8 @@ class Settings:
             raise ValueError("MAX_CHUNK_SIZE harus lebih besar dari nol.")
         if self.JWT_TTL_SECONDS <= 0:
             raise ValueError("JWT_TTL_SECONDS harus lebih besar dari nol.")
+        if self.MAX_IMAGE_SIZE <= 0:
+            raise ValueError("MAX_IMAGE_SIZE harus lebih besar dari nol.")
 
 
 settings = Settings()

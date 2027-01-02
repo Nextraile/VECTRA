@@ -151,6 +151,13 @@ class QADeleteResponse(BaseModel):
     id: str
 
 
+class ImageUploadResponse(BaseModel):
+    """
+    Public URL of an uploaded Q&A image.
+    """
+    url: str
+
+
 class QuestionLogResponse(BaseModel):
     """
     One recorded user question and its answer confidence.

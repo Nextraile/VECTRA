@@ -189,3 +189,23 @@ def test_read_qa_rows_rejects_invalid_link_json(tmp_path):
 
     with pytest.raises(CSVFormatError, match="Baris data tidak valid"):
         read_qa_rows(csv_path)
+
+
+def test_read_qa_rows_normalizes_local_image_filename(tmp_path):
+    """A bare CSV image filename maps to the public /api/images URL."""
+    csv_path = tmp_path / "qa.csv"
+    csv_path.write_text(
+        "question,answers,image,link\n"
+        "Q1?,A1.,podcast.jpg,\n"
+        "Q2?,A2.,/api/images/room.jpg,\n"
+        "Q3?,A3.,https://example.org/remote.jpg,\n",
+        encoding="utf-8",
+    )
+
+    rows = read_qa_rows(csv_path)
+
+    assert [row.image for row in rows] == [
+        "/api/images/podcast.jpg",
+        "/api/images/room.jpg",
+        "https://example.org/remote.jpg",
+    ]

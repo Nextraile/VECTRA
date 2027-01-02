@@ -201,6 +201,11 @@ The Chroma collection stores `question`, `answers`, `source`, and optional
 `image` and `link` (JSON array string) in metadata. `/api/answer` returns
 `image` and `link` on each reference entry.
 
+For bundled images, put files in `backend/data/images/` and put the filename in
+the CSV `image` column (e.g. `podcast.jpg`); ingestion stores
+`/api/images/podcast.jpg`. Full `http(s)://` URLs and `/api/images/...` paths
+are kept as-is.
+
 ```bash
 cd backend
 python -m ingestion.load_qa --csv data/qa.csv --reset
@@ -414,6 +419,9 @@ Returns `access_token`, `token_type`, `user_id`, `username`, and `role`.
 - **POST** `/api/admin/qa` — create entry (`question`, `answers`, optional `image`, optional `link` array); generates a UUID ID and embeds it
 - **PUT** `/api/admin/qa/{id}` — update and re-embed an entry
 - **DELETE** `/api/admin/qa/{id}` — delete an entry
+
+- **POST** `/api/admin/qa/image` — upload an image (`multipart/form-data`, field `file`, JPEG/PNG/WEBP/GIF, max 5 MB); returns `{"url":"/api/images/<uuid>.<ext>"}`
+- **GET** `/api/images/{filename}` — serve an uploaded/bundled Q&A image (public)
 
 CRUD changes clear the in-memory answer cache. Duplicate questions return 409.
 Chroma row IDs are UUIDs; existing legacy `qa-N` IDs are migrated with
