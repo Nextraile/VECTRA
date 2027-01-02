@@ -7,7 +7,9 @@ import BackgroundLab from "@/pages/BackgroundLab";
 import BackgroundLabGL from "@/pages/BackgroundLabGL";
 import { DebugPanel } from "@/features/debug/DebugPanel";
 import AdminLogin from "@/pages/AdminLogin";
+import AdminDashboard from "@/pages/AdminDashboard";
 import { getAuthToken } from "@/network/http";
+import { logout } from "@/network/api";
 
 function navigate(path) {
   window.history.pushState({}, "", path);
@@ -41,12 +43,12 @@ function App() {
       return null;
     }
     return (
-      <main className="admin-placeholder">
-        <p>Autentikasi berhasil. Panel administrasi akan tersedia berikutnya.</p>
-        <button type="button" onClick={() => navigate("/admin/login")}>
-          Keluar
-        </button>
-      </main>
+      <AdminDashboard
+        onLogout={() => {
+          logout();
+          navigate("/admin/login");
+        }}
+      />
     );
   }
 

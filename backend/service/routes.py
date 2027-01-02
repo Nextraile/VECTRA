@@ -8,7 +8,6 @@ thread pools, formats retrieved context, and converts TTS audio to Base64.
 import base64
 import logging
 import os
-import secrets
 import tempfile
 from contextlib import suppress
 from typing import Annotated, Literal
@@ -18,7 +17,6 @@ from fastapi import (
     APIRouter,
     Depends,
     File,
-    Header,
     HTTPException,
     Query,
     Request,
@@ -334,45 +332,6 @@ async def generate_answer(
             answer_cache.finish(payload.question, owner_token=owner_token)
 
 
-def _require_cache_invalidate_token(
-    provided: str | None,
-) -> None:
-    """
-    Enforce the configured cache invalidation token when one is set.
-    """
-    expected = settings.ANSWER_CACHE_INVALIDATE_TOKEN
-    if not expected:
-        if settings.ENVIRONMENT.strip().lower() in {"production", "prod"}:
-            raise HTTPException(
-                status_code=503,
-                detail=(
-                    "Endpoint cache management dinonaktifkan di production. "
-                    "Set ANSWER_CACHE_INVALIDATE_TOKEN."
-                ),
-            )
-        return
-
-    if provided is None:
-        raise HTTPException(
-            status_code=401,
-            detail="Token invalidasi cache tidak valid.",
-        )
-
-    try:
-        matches = secrets.compare_digest(
-            provided.encode("utf-8"),
-            expected.encode("utf-8"),
-        )
-    except UnicodeEncodeError:
-        matches = False
-
-    if not matches:
-        raise HTTPException(
-            status_code=401,
-            detail="Token invalidasi cache tidak valid.",
-        )
-
-
 @router.post(
     "/api/answer/cache/invalidate",
     response_model=CacheInvalidateResponse,
@@ -380,12 +339,10 @@ def _require_cache_invalidate_token(
 async def invalidate_answer_cache(
     payload: AnswerRequest,
     request: Request,
-    x_cache_invalidate_token: Annotated[str | None, Header()] = None,
 ):
     """
     Remove a cached answer for a question so the next request is regenerated.
     """
-    _require_cache_invalidate_token(x_cache_invalidate_token)
     answer_cache = getattr(request.app.state, "answer_cache", None)
 
     if answer_cache is None:
@@ -402,19 +359,26 @@ async def invalidate_answer_cache(
 )
 async def clear_answer_cache(
     request: Request,
-    x_cache_invalidate_token: Annotated[str | None, Header()] = None,
+    user: Annotated[dict, Depends(require_admin)],
 ):
     """
-    Remove all cached answers (use after knowledge-base rebuild/reset).
+    Remove all cached answers (admin/superadmin only).
     """
-    _require_cache_invalidate_token(x_cache_invalidate_token)
     answer_cache = getattr(request.app.state, "answer_cache", None)
+    deleted = False
+    if answer_cache is not None:
+        answer_cache.clear()
+        deleted = True
 
-    if answer_cache is None:
-        return CacheInvalidateResponse(deleted=False)
-
-    answer_cache.clear()
-    return CacheInvalidateResponse(deleted=True)
+    write_admin_audit(
+        action="POST /api/answer/cache/clear",
+        status=200,
+        actor=user.get("username") or user.get("sub"),
+        role=user.get("role"),
+        ip=request.client.host if request.client else None,
+        detail=f"deleted={deleted}",
+    )
+    return CacheInvalidateResponse(deleted=deleted)
 
 
 # ==================== Admin authentication ====================

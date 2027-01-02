@@ -14,6 +14,7 @@ from unittest.mock import MagicMock, patch
 from fastapi.testclient import TestClient
 
 from common.config import settings
+from service.auth import create_access_token
 from service.llm import AssistantResponse
 from service.main import app
 from service.stt import AudioValidationError
@@ -699,51 +700,28 @@ def test_answer_cache_invalidate_returns_false_for_missing_entry():
     assert response.json() == {"deleted": False}
 
 
-def test_answer_cache_invalidate_requires_token_when_configured():
+def test_answer_cache_invalidate_does_not_require_token():
     """
-    Reject invalidation requests without the configured token.
+    Cache invalidation is open; ANSWER_CACHE_INVALIDATE_TOKEN is ignored.
     """
     original = settings.ANSWER_CACHE_INVALIDATE_TOKEN
     settings.__dict__["ANSWER_CACHE_INVALIDATE_TOKEN"] = "secret"
     try:
         with _patched_pipeline(), TestClient(app) as client:
-            missing = client.post(
+            response = client.post(
                 "/api/answer/cache/invalidate",
                 json={"question": "Where is the podcast room?"},
             )
-            wrong = client.post(
-                "/api/answer/cache/invalidate",
-                json={"question": "Where is the podcast room?"},
-                headers={"X-Cache-Invalidate-Token": "wrong"},
-            )
-            ok = client.post(
-                "/api/answer/cache/invalidate",
-                json={"question": "Where is the podcast room?"},
-                headers={"X-Cache-Invalidate-Token": "secret"},
-            )
-
-        # Non-ASCII header values can't be sent via httpx/TestClient, but the
-        # server-side check must not 500 if such a value is received.
-        import pytest as _pytest
-        from fastapi import HTTPException
-
-        from service.routes import _require_cache_invalidate_token
-
-        with _pytest.raises(HTTPException) as exc:
-            _require_cache_invalidate_token("s\u00e9cret")
-        assert exc.value.status_code == 401
     finally:
         settings.__dict__["ANSWER_CACHE_INVALIDATE_TOKEN"] = original
 
-    assert missing.status_code == 401
-    assert wrong.status_code == 401
-    assert ok.status_code == 200
-    assert ok.json() == {"deleted": False}
+    assert response.status_code == 200
+    assert response.json() == {"deleted": False}
 
 
 def test_answer_cache_clear_endpoint_clears_entries():
     """
-    Clear all cached answers when requested.
+    Clear all cached answers when requested by an admin.
     """
     fake_retriever = MagicMock()
     fake_retriever.search.return_value = [
@@ -759,13 +737,18 @@ def test_answer_cache_clear_endpoint_clears_entries():
         text_answer="The podcast room is on Floor 1.",
         text_tts="The podcast room is on floor one.",
     )
+    headers = {
+        "Authorization": f"Bearer {create_access_token(1, 'admin', 'admin1')}"
+    }
 
     with _patched_pipeline(fake_retriever, fake_llm), TestClient(app) as client:
         first = client.post("/api/answer", json={"question": "Where is the podcast room?"})
-        cleared = client.post("/api/answer/cache/clear")
+        denied = client.post("/api/answer/cache/clear")
+        cleared = client.post("/api/answer/cache/clear", headers=headers)
         second = client.post("/api/answer", json={"question": "Where is the podcast room?"})
 
     assert first.json()["cached"] is False
+    assert denied.status_code == 401
     assert cleared.status_code == 200
     assert cleared.json() == {"deleted": True}
     assert second.json()["cached"] is False

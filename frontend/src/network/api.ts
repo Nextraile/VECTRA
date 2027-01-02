@@ -196,3 +196,271 @@ export function logout(): void {
 export function listAdminUsers(): Promise<AdminUser[]> {
   return requestJson("/api/admin/users", withAuth(), parseAdminUsers);
 }
+
+export interface QAEntry {
+  id: string;
+  question: string;
+  answers: string;
+  image: string | null;
+  link: string[];
+  source: string | null;
+}
+
+export interface QAList {
+  items: QAEntry[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export interface QAPayload {
+  question: string;
+  answers: string;
+  image?: string | null;
+  link?: string[];
+  source?: string | null;
+}
+
+export interface QuestionLog {
+  id: number;
+  question: string;
+  confidence: Confidence;
+  created_at: string;
+}
+
+export interface QuestionLogList {
+  items: QuestionLog[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export interface AnswerStats {
+  confident_count: number;
+  unsure_count: number;
+  total_count: number;
+  updated_at: string | null;
+}
+
+function parseQAEntry(value: unknown): QAEntry {
+  if (
+    !isRecord(value) ||
+    typeof value.id !== "string" ||
+    typeof value.question !== "string" ||
+    typeof value.answers !== "string"
+  ) {
+    throw new Error("Invalid QA entry from server.");
+  }
+  return {
+    id: value.id,
+    question: value.question,
+    answers: value.answers,
+    image: typeof value.image === "string" ? value.image : null,
+    link: Array.isArray(value.link)
+      ? value.link.filter((item): item is string => typeof item === "string")
+      : [],
+    source: typeof value.source === "string" ? value.source : null,
+  };
+}
+
+function parseQAList(data: unknown): QAList {
+  if (
+    !isRecord(data) ||
+    !Array.isArray(data.items) ||
+    typeof data.total !== "number" ||
+    typeof data.page !== "number" ||
+    typeof data.page_size !== "number"
+  ) {
+    throw new Error("Invalid QA list from server.");
+  }
+  return {
+    items: data.items.map(parseQAEntry),
+    total: data.total,
+    page: data.page,
+    page_size: data.page_size,
+  };
+}
+
+function parseQuestionLogList(data: unknown): QuestionLogList {
+  if (
+    !isRecord(data) ||
+    !Array.isArray(data.items) ||
+    typeof data.total !== "number" ||
+    typeof data.page !== "number" ||
+    typeof data.page_size !== "number"
+  ) {
+    throw new Error("Invalid question log list from server.");
+  }
+  return {
+    items: data.items.map((item) => {
+      if (
+        !isRecord(item) ||
+        typeof item.id !== "number" ||
+        typeof item.question !== "string" ||
+        typeof item.created_at !== "string"
+      ) {
+        throw new Error("Invalid question log entry from server.");
+      }
+      return {
+        id: item.id,
+        question: item.question,
+        confidence: parseConfidence(item.confidence),
+        created_at: item.created_at,
+      };
+    }),
+    total: data.total,
+    page: data.page,
+    page_size: data.page_size,
+  };
+}
+
+function parseAnswerStats(data: unknown): AnswerStats {
+  if (
+    !isRecord(data) ||
+    typeof data.confident_count !== "number" ||
+    typeof data.unsure_count !== "number" ||
+    typeof data.total_count !== "number"
+  ) {
+    throw new Error("Invalid answer stats from server.");
+  }
+  return {
+    confident_count: data.confident_count,
+    unsure_count: data.unsure_count,
+    total_count: data.total_count,
+    updated_at: typeof data.updated_at === "string" ? data.updated_at : null,
+  };
+}
+
+function parseAdminUser(data: unknown): AdminUser {
+  if (
+    !isRecord(data) ||
+    typeof data.id !== "number" ||
+    typeof data.username !== "string" ||
+    typeof data.email !== "string" ||
+    (data.role !== "admin" && data.role !== "superadmin")
+  ) {
+    throw new Error("Invalid admin user from server.");
+  }
+  return {
+    id: data.id,
+    username: data.username,
+    email: data.email,
+    role: data.role,
+  };
+}
+
+export function listQA(page = 1, pageSize = 20): Promise<QAList> {
+  return requestJson(
+    `/api/admin/qa?page=${page}&page_size=${pageSize}`,
+    withAuth(),
+    parseQAList
+  );
+}
+
+export function createQA(payload: QAPayload): Promise<QAEntry> {
+  return requestJson(
+    "/api/admin/qa",
+    withAuth({
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+    parseQAEntry
+  );
+}
+
+export function updateQA(id: string, payload: QAPayload): Promise<QAEntry> {
+  return requestJson(
+    `/api/admin/qa/${encodeURIComponent(id)}`,
+    withAuth({
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+    parseQAEntry
+  );
+}
+
+export function deleteQA(id: string): Promise<{ deleted: boolean; id: string }> {
+  return requestJson(
+    `/api/admin/qa/${encodeURIComponent(id)}`,
+    withAuth({ method: "DELETE" }),
+    (data) => {
+      if (
+        !isRecord(data) ||
+        typeof data.deleted !== "boolean" ||
+        typeof data.id !== "string"
+      ) {
+        throw new Error("Invalid QA delete response from server.");
+      }
+      return { deleted: data.deleted, id: data.id };
+    }
+  );
+}
+
+export function listQuestions(
+  confidence: "" | Confidence = "",
+  page = 1,
+  pageSize = 20
+): Promise<QuestionLogList> {
+  const params = new URLSearchParams({
+    page: String(page),
+    page_size: String(pageSize),
+  });
+  if (confidence) params.set("confidence", confidence);
+  return requestJson(
+    `/api/admin/questions?${params.toString()}`,
+    withAuth(),
+    parseQuestionLogList
+  );
+}
+
+export function getAnswerStats(): Promise<AnswerStats> {
+  return requestJson("/api/admin/stats", withAuth(), parseAnswerStats);
+}
+
+export function createAdminUser(payload: {
+  username: string;
+  email: string;
+  password: string;
+}): Promise<AdminUser> {
+  return requestJson(
+    "/api/admin/users",
+    withAuth({
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+    parseAdminUser
+  );
+}
+
+export function deleteAdminUser(userId: number): Promise<{ deleted: boolean; id: number }> {
+  return requestJson(
+    `/api/admin/users/${userId}`,
+    withAuth({ method: "DELETE" }),
+    (data) => {
+      if (
+        !isRecord(data) ||
+        typeof data.deleted !== "boolean" ||
+        typeof data.id !== "number"
+      ) {
+        throw new Error("Invalid admin delete response from server.");
+      }
+      return { deleted: data.deleted, id: data.id };
+    }
+  );
+}
+
+export function clearAnswerCache(): Promise<{ deleted: boolean }> {
+  return requestJson(
+    "/api/answer/cache/clear",
+    withAuth({ method: "POST" }),
+    (data) => {
+      if (!isRecord(data) || typeof data.deleted !== "boolean") {
+        throw new Error("Invalid cache clear response from server.");
+      }
+      return { deleted: data.deleted };
+    }
+  );
+}

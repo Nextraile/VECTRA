@@ -136,10 +136,8 @@ Gemini refuses or returns an invalid structured answer, the API falls back to an
 - CORS is enabled for the origins in `CORS_ORIGINS`.
 - `/api/answer` is unauthenticated and calls Gemini; keep it on localhost or
   add auth/rate limiting before exposing it publicly.
-- Cache management endpoints (`/api/answer/cache/invalidate`, `/api/answer/cache/clear`)
-  require `X-Cache-Invalidate-Token` when `ANSWER_CACHE_INVALIDATE_TOKEN` is set.
-  In `production` they return 503 unless a token is configured. Keep them behind
-  trusted network/auth controls.
+- `/api/answer/cache/invalidate` is open (no token required).
+  `/api/answer/cache/clear` requires an admin/superadmin Bearer JWT.
 - If TTS synthesis fails, the endpoint returns `text_answer` with
   `audio_base64=""` and `duration=0.0` instead of dropping the answer.
 ## 4. Invalidate Answer Cache
@@ -147,10 +145,8 @@ Gemini refuses or returns an invalid structured answer, the API falls back to an
 **POST** `/api/answer/cache/invalidate`
 
 Removes a cached `/api/answer` response for a specific question (for example,
-when a user dislikes a cached answer and wants a fresh response).
-
-If `ANSWER_CACHE_INVALIDATE_TOKEN` is set, include the same value in the
-`X-Cache-Invalidate-Token` request header.
+when a user dislikes a cached answer and wants a fresh response). No token or
+authentication is required.
 
 ### Request
 
@@ -178,11 +174,9 @@ The legacy field `text` is also accepted.
 
 **POST** `/api/answer/cache/clear`
 
-Clears all cached `/api/answer` responses. Use this after rebuilding/resetting
+Clears all cached `/api/answer` responses. Admin/superadmin Bearer JWT required
+(`Authorization: Bearer <access_token>`). Use this after rebuilding/resetting
 the knowledge base so stale answers are not served.
-
-If `ANSWER_CACHE_INVALIDATE_TOKEN` is set, include the same value in the
-`X-Cache-Invalidate-Token` request header.
 
 ### Response
 
@@ -384,7 +378,7 @@ configurable through the environment:
 | `ANSWER_CACHE_TTL_SECONDS` | `3600` | Cache entry lifetime in seconds (0 disables caching) |
 | `ANSWER_CACHE_MAX_ENTRY_BYTES` | `2000000` | Max size of one cached response (bytes, approx; 0 disables cap). Oversized entries are skipped (logged at debug). |
 | `ANSWER_CACHE_MAX_TOTAL_BYTES` | `64000000` | Max total cached response size (bytes, approx; 0 disables cap) |
-| `ANSWER_CACHE_INVALIDATE_TOKEN` | *(empty)* | Shared secret for cache management endpoints (`X-Cache-Invalidate-Token`); required in `production` |
+| `ANSWER_CACHE_INVALIDATE_TOKEN` | *(empty)* | Legacy setting; cache invalidation is open and cache clear uses admin JWT |
 | `RETRIEVAL_MAX_DISTANCE` | `0.6` | Maximum cosine distance for a retrieved document; weaker matches are discarded and treated as no match |
 | `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated list of allowed browser origins |
 | `MAX_AUDIO_SIZE` | `10485760` | Maximum upload size in bytes (10 MB) |
