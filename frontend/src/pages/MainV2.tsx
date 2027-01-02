@@ -16,14 +16,6 @@ const RECOMMENDATIONS = [
   "Bolehkah saya menggunakan komputer di perpustakaan?",
 ];
 
-type V2Design =
-  | "split"
-  | "split1"
-  | "split2"
-  | "split3"
-  | "focus"
-  | "card"
-  | "dock";
 type V2Phase = "idle" | "thinking" | "answer";
 
 function V2Orb() {
@@ -57,31 +49,12 @@ function formatUpdatedAt(value: string | null | undefined): string {
 
 export default function MainV2() {
   const { setState } = useVisualizerContext();
-  const [design, setDesign] = useState<V2Design>("split1");
   const [stats, setStats] = useState<AnswerStats | null>(null);
   const [statsError, setStatsError] = useState(false);
   const [phase, setPhase] = useState<V2Phase>("idle");
   const [activeQuestion, setActiveQuestion] = useState<string | null>(null);
   const [answer, setAnswer] = useState("");
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const designParam = new URLSearchParams(window.location.search).get(
-      "design"
-    );
-
-    if (
-      designParam === "split" ||
-      designParam === "split1" ||
-      designParam === "split2" ||
-      designParam === "split3" ||
-      designParam === "focus" ||
-      designParam === "card" ||
-      designParam === "dock"
-    ) {
-      setDesign(designParam === "split" ? "split1" : designParam);
-    }
-  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -125,11 +98,10 @@ export default function MainV2() {
     }
   };
 
-  const shellClass = `v2-shell v2-shell--${design}`;
   const busy = phase === "thinking";
 
   return (
-    <div className={shellClass} data-design={design}>
+    <div className="v2-shell">
       <FluidBackgroundGL theme={GL_PRESETS.idle} duration={1.8} />
 
       <div className="v2-brand">
@@ -158,12 +130,7 @@ export default function MainV2() {
 
           <div className="v2-quick">
             <span className="v2-section-label">Quick questions</span>
-            <div
-              className={
-                design === "dock" ? "v2-chips v2-chips--scroll" : "v2-chips"
-              }
-              aria-label="Recommended questions"
-            >
+            <div className="v2-chips" aria-label="Recommended questions">
               {RECOMMENDATIONS.map((question) => (
                 <button
                   key={question}
@@ -177,26 +144,6 @@ export default function MainV2() {
               ))}
             </div>
           </div>
-
-          {phase === "thinking" && (
-            <p className="v2-thinking" role="status">
-              THINKING ABOUT YOUR REQUEST...
-            </p>
-          )}
-
-          {error && (
-            <div className="v2-response" role="alert">
-              {error}
-            </div>
-          )}
-
-          {phase === "answer" && activeQuestion && (
-            <div className="v2-response">
-              <strong>{activeQuestion}</strong>
-              <br />
-              {answer}
-            </div>
-          )}
 
           <aside className="v2-stats" aria-label="Assistant statistics">
             <div className="v2-stat">
@@ -221,6 +168,26 @@ export default function MainV2() {
               Updated {formatUpdatedAt(stats?.updated_at)}
             </span>
           </aside>
+
+          {phase === "thinking" && (
+            <p className="v2-thinking" role="status">
+              THINKING ABOUT YOUR REQUEST...
+            </p>
+          )}
+
+          {error && (
+            <div className="v2-response" role="alert">
+              {error}
+            </div>
+          )}
+
+          {phase === "answer" && activeQuestion && (
+            <div className="v2-response">
+              <strong>{activeQuestion}</strong>
+              <br />
+              {answer}
+            </div>
+          )}
         </div>
       </div>
 
