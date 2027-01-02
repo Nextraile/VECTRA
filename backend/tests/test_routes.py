@@ -101,6 +101,8 @@ def test_answer_returns_structured_payload():
             "question": "Where is the podcast room?",
             "answer": "The podcast room is on Floor 1.",
             "source": "qa.csv",
+            "image": None,
+            "link": [],
         }
     ]
 
@@ -199,6 +201,8 @@ def test_answer_returns_references_even_when_unsure():
             "question": "Where is the server room?",
             "answer": "The server room is on Floor 1.",
             "source": "qa.csv",
+            "image": None,
+            "link": [],
         }
     ]
     assert "distance" not in data["references"][0]

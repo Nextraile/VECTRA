@@ -49,6 +49,8 @@ class Reference(BaseModel):
     question: str
     answer: str
     source: str
+    image: str | None = None
+    link: list[str] = Field(default_factory=list)
 
 
 class AnswerResponse(BaseModel):
