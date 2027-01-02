@@ -118,11 +118,26 @@
   transform: none;
 }
 
+.v2-quick {
+  margin-top: 1.45rem;
+}
+
+.v2-section-label {
+  display: block;
+  margin-bottom: 0.55rem;
+  color: var(--on-surface-variant);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
 .v2-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin-top: 1rem;
+  margin-top: 0;
 }
 
 .v2-chips--scroll {
@@ -263,6 +278,103 @@
   padding-top: 0;
 }
 
+/* 1A — Split footer: stats separated as a slim bottom rail. */
+.v2-shell--split1 {
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+}
+
+.v2-shell--split1 .v2-content {
+  align-self: stretch;
+  display: flex;
+  padding-top: clamp(64px, 10vh, 110px);
+  padding-bottom: clamp(22px, 4vh, 42px);
+}
+
+.v2-shell--split1 .v2-content__inner {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  max-width: 560px;
+}
+
+.v2-shell--split1 .v2-stats {
+  margin-top: auto;
+  padding-top: 1rem;
+  border-top: 1px solid color-mix(in srgb, var(--outline-variant) 65%, transparent);
+  background: none;
+  backdrop-filter: none;
+  gap: 1.1rem;
+}
+
+.v2-shell--split1 .v2-stat {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  backdrop-filter: none;
+}
+
+/* 1B — Split top-right stats: frees the left column completely. */
+.v2-shell--split2 {
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+}
+
+.v2-shell--split2 .v2-content {
+  position: static;
+  align-self: center;
+  padding-top: 0;
+}
+
+.v2-shell--split2 .v2-content__inner {
+  max-width: 560px;
+}
+
+.v2-shell--split2 .v2-stats {
+  position: absolute;
+  top: clamp(20px, 4vh, 42px);
+  right: clamp(20px, 4vw, 48px);
+  z-index: 3;
+  width: min(310px, 28vw);
+  margin: 0;
+}
+
+/* 1C — Split bottom bar: stats as a full-width glass footer. */
+.v2-shell--split3 {
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+  padding-bottom: 76px;
+}
+
+.v2-shell--split3 .v2-content {
+  position: static;
+  align-self: center;
+  padding-top: 0;
+}
+
+.v2-shell--split3 .v2-content__inner {
+  max-width: 560px;
+}
+
+.v2-shell--split3 .v2-stats {
+  position: absolute;
+  left: clamp(16px, 4vw, 48px);
+  right: clamp(16px, 4vw, 48px);
+  bottom: 0;
+  z-index: 3;
+  margin: 0;
+  padding: 0.72rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--outline-variant) 68%, transparent);
+  border-bottom: 0;
+  border-radius: 16px 16px 0 0;
+  background: color-mix(in srgb, var(--surface) 50%, transparent);
+  backdrop-filter: blur(22px) saturate(150%);
+}
+
 /* 2 — Focus: centered composition, orb docked to the bottom. */
 .v2-shell--focus {
   grid-template-columns: 1fr;
@@ -374,6 +486,60 @@
     border-radius: 18px;
   }
 
+  .v2-shell--split1,
+  .v2-shell--split2,
+  .v2-shell--split3 {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+    align-items: start;
+    padding-bottom: 0;
+  }
+
+  .v2-shell--split1 .v2-content,
+  .v2-shell--split2 .v2-content,
+  .v2-shell--split3 .v2-content {
+    position: relative;
+    align-self: start;
+    display: block;
+    padding-top: clamp(34px, 6vh, 52px);
+    padding-bottom: 0;
+  }
+
+  .v2-shell--split1 .v2-content__inner,
+  .v2-shell--split2 .v2-content__inner,
+  .v2-shell--split3 .v2-content__inner {
+    display: block;
+    height: auto;
+    max-width: 100%;
+  }
+
+  .v2-shell--split1 .v2-stats,
+  .v2-shell--split2 .v2-stats,
+  .v2-shell--split3 .v2-stats {
+    position: static;
+    width: auto;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    margin-top: 0.8rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    backdrop-filter: none;
+    gap: 0.4rem;
+  }
+
+  .v2-shell--split1 .v2-stat,
+  .v2-shell--split2 .v2-stat,
+  .v2-shell--split3 .v2-stat {
+    padding: 0.52rem 0.6rem;
+    border: 1px solid color-mix(in srgb, var(--outline-variant) 68%, transparent);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--surface) 48%, transparent);
+    backdrop-filter: blur(18px) saturate(150%);
+  }
+
   .v2-chips {
     flex-wrap: nowrap;
     justify-content: flex-start !important;
@@ -407,8 +573,12 @@
     margin-top: 0.85rem;
   }
 
+  .v2-quick {
+    margin-top: 1rem;
+  }
+
   .v2-chips {
-    margin-top: 0.8rem;
+    margin-top: 0;
   }
 
   .v2-chip {

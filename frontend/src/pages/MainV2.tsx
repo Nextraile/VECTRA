@@ -14,10 +14,16 @@ const RECOMMENDATIONS = [
   "Di mana ruang podcast?",
   "Jam buka perpustakaan?",
   "Bolehkah saya menggunakan komputer di perpustakaan?",
-  "Apakah ada ruang diskusi?",
 ];
 
-type V2Design = "split" | "focus" | "card" | "dock";
+type V2Design =
+  | "split"
+  | "split1"
+  | "split2"
+  | "split3"
+  | "focus"
+  | "card"
+  | "dock";
 type V2Phase = "idle" | "thinking" | "answer";
 
 function V2Orb() {
@@ -51,7 +57,7 @@ function formatUpdatedAt(value: string | null | undefined): string {
 
 export default function MainV2() {
   const { setState } = useVisualizerContext();
-  const [design, setDesign] = useState<V2Design>("split");
+  const [design, setDesign] = useState<V2Design>("split1");
   const [stats, setStats] = useState<AnswerStats | null>(null);
   const [statsError, setStatsError] = useState(false);
   const [phase, setPhase] = useState<V2Phase>("idle");
@@ -66,11 +72,14 @@ export default function MainV2() {
 
     if (
       designParam === "split" ||
+      designParam === "split1" ||
+      designParam === "split2" ||
+      designParam === "split3" ||
       designParam === "focus" ||
       designParam === "card" ||
       designParam === "dock"
     ) {
-      setDesign(designParam);
+      setDesign(designParam === "split" ? "split1" : designParam);
     }
   }, []);
 
@@ -147,23 +156,26 @@ export default function MainV2() {
             Ask AI Assistant
           </button>
 
-          <div
-            className={
-              design === "dock" ? "v2-chips v2-chips--scroll" : "v2-chips"
-            }
-            aria-label="Recommended questions"
-          >
-            {RECOMMENDATIONS.map((question) => (
-              <button
-                key={question}
-                type="button"
-                className="v2-chip"
-                onClick={() => void ask(question)}
-                disabled={busy}
-              >
-                {question}
-              </button>
-            ))}
+          <div className="v2-quick">
+            <span className="v2-section-label">Quick questions</span>
+            <div
+              className={
+                design === "dock" ? "v2-chips v2-chips--scroll" : "v2-chips"
+              }
+              aria-label="Recommended questions"
+            >
+              {RECOMMENDATIONS.map((question) => (
+                <button
+                  key={question}
+                  type="button"
+                  className="v2-chip"
+                  onClick={() => void ask(question)}
+                  disabled={busy}
+                >
+                  {question}
+                </button>
+              ))}
+            </div>
           </div>
 
           {phase === "thinking" && (
